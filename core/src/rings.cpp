@@ -77,12 +77,20 @@ std::optional<double> estimate_spacing_autocorr(const std::vector<double>& H,
 }
 
 // find_profile_peaks: >= venstre, > hoyre; graadig etter hoyde m/min-avstand.
+// ref_pct < 100: terskelen regnes mot denne persentilen i stedet for maks,
+// slik at en kjempetopp (bull-kanten) ikke drukner svake ytre ringer.
 std::vector<std::pair<double, double>> find_profile_peaks(const std::vector<double>& H,
-                                                          double min_frac, int min_sep) {
+                                                          double min_frac, int min_sep,
+                                                          double ref_pct = 100.0) {
     const int n = static_cast<int>(H.size());
-    double hmax = 0;
-    for (double v : H) hmax = std::max(hmax, v);
-    const double thresh = min_frac * hmax;
+    double ref = 0;
+    if (ref_pct >= 100.0) {
+        for (double v : H) ref = std::max(ref, v);
+    } else {
+        std::vector<float> tmp(H.begin(), H.end());
+        ref = npc::percentile(std::move(tmp), ref_pct);
+    }
+    const double thresh = min_frac * ref;
     std::vector<int> idx;
     for (int i = 1; i + 1 < n; ++i)
         if (H[i] >= thresh && H[i] >= H[i - 1] && H[i] > H[i + 1]) idx.push_back(i);
@@ -272,8 +280,47 @@ std::optional<Calibration> calibrate_and_refine(const cv::Mat& gray_in, cv::Poin
                                                   : cfg.ring_refine_iters;
 
     cv::Mat gray = gray_in;
+    // Histogramjustering begrenset til maalet (flagg, 2026-11-14): lineaer
+    // strekk med p1/p99 maalt INNENFOR skiveomraadet rundt startsenteret.
+    if (cfg.ring_target_stretch) {
+        const double r_t = cfg.ring_r_max_frac * r_outer_est;
+        std::vector<float> vals;
+        const int y0 = std::max(0, static_cast<int>(center0.y - r_t));
+        const int y1 = std::min(gray.rows, static_cast<int>(center0.y + r_t) + 1);
+        const int x0 = std::max(0, static_cast<int>(center0.x - r_t));
+        const int x1 = std::min(gray.cols, static_cast<int>(center0.x + r_t) + 1);
+        for (int y = y0; y < y1; ++y) {
+            const uint8_t* p = gray.ptr<uint8_t>(y);
+            for (int x = x0; x < x1; ++x) {
+                const double dx = x - center0.x, dy = y - center0.y;
+                if (dx * dx + dy * dy <= r_t * r_t) vals.push_back(p[x]);
+            }
+        }
+        if (vals.size() >= 100) {
+            std::vector<float> v2 = vals;
+            const double p1 = npc::percentile(std::move(vals), 1.0);
+            const double p99 = npc::percentile(std::move(v2), 99.0);
+            if (p99 - p1 >= 8.0) {
+                cv::Mat g;
+                gray.convertTo(g, CV_32F, 255.0 / (p99 - p1), -p1 * 255.0 / (p99 - p1));
+                cv::min(g, 255.0, g);
+                cv::max(g, 0.0, g);
+                g.convertTo(gray, CV_8U);
+            }
+        }
+    }
     if (cfg.ring_pre_blur_sigma > 0) {
-        cv::GaussianBlur(gray_in, gray, cv::Size(0, 0), cfg.ring_pre_blur_sigma);
+        // NB: BEVISST in-place (funnet 2026-11-14): den opprinnelige koden
+        // `GaussianBlur(gray_in, gray, ...)` delte buffer mellom src og dst,
+        // saa KALLERENS graabilde ble blurret som sideeffekt — og analyze_core
+        // kjoerer treffdeteksjonen paa samme buffer etterpaa. C++-porten har
+        // dermed alltid detektert treff paa et sigma=1.5-blurret bilde (Python
+        // rebinder lokalt og goer IKKE dette — et utilsiktet numerikk-avvik
+        // som 10/10-oraklet staar paa). En "opprydding" til egen buffer
+        // felte C9 i C-settet. Behold sideeffekten; se core/ARCHITECTURE.md.
+        // Med ring_target_stretch paa er bufferen allerede en kopi, og
+        // sideeffekten uteblir — det inngaar i det flagget maaler.
+        cv::GaussianBlur(gray, gray, cv::Size(0, 0), cfg.ring_pre_blur_sigma);
     }
 
     cv::Point2d center = center0;
@@ -309,6 +356,15 @@ std::optional<Calibration> calibrate_and_refine(const cv::Mat& gray_in, cv::Poin
 
     for (int it = 0; it < n_iters; ++it) {
         cv::Mat P = warp_polar_gray(gray, center, r_max, r_samples, theta_samples);
+        // Radiell detrend (flagg, 2026-11-14): trekk fra glidende snitt langs
+        // rho per vinkelrad — glatte belysningsgradienter forsvinner, tynne
+        // ringlinjer bestaar (mot gradlight-feilmodusen).
+        if (cfg.ring_detrend_win > 0) {
+            const int w = std::max(3, cfg.ring_detrend_win) | 1;
+            cv::Mat lp;
+            cv::blur(P, lp, cv::Size(w, 1));
+            P = P - lp;
+        }
         cv::Mat G = radial_gradient_abs(P, sigma_rho);
         // H = kolonnegjennomsnitt over vinkel
         std::vector<double> H(G.cols, 0.0);
@@ -327,7 +383,8 @@ std::optional<Calibration> calibrate_and_refine(const cv::Mat& gray_in, cv::Poin
         }
         auto peaks = find_profile_peaks(
             H, cfg.ring_peak_min_frac,
-            std::max(3, static_cast<int>(cfg.ring_peak_min_sep_frac * d0)));
+            std::max(3, static_cast<int>(cfg.ring_peak_min_sep_frac * d0)),
+            cfg.ring_peak_ref_pct);
         // Ignorer topper helt inntil senteret (markoerklynge)
         std::vector<double> prho;
         for (const auto& [pos, h] : peaks)

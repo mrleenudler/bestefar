@@ -42,6 +42,22 @@ struct Config {
     double outer_circle_pass2_outer_cut_eps   = 2.0;
 
     // ---- Ringkalibrering (rings.py) ----
+    // Belysningsrobusthet (2026-11-14, eksperimentflagg — default AV = eksakt
+    // gammel oppfoersel; maales med _probe_robustness_cpp.py foer de evt.
+    // skrus paa, se core/ARCHITECTURE.md):
+    //  * ring_detrend_win: >0 = trekk fra glidende snitt (vindu i rho-px)
+    //    langs radius i polarbildet foer gradient — fjerner glatte
+    //    belysningsgradienter (gradlight-kolonnen), bevarer tynne ringlinjer.
+    //  * ring_peak_ref_pct: terskelen for ringtopper regnes som andel av
+    //    denne PERSENTILEN av profilen i stedet for maks (100 = maks =
+    //    gammel oppfoersel). Bull-kantens kjempetopp satte referansen og
+    //    druknet ytre ringer ved lav kontrast (gamma-kolonnen).
+    //  * ring_target_stretch: strekk graaskalaen lineaert med persentiler
+    //    (p1/p99) maalt INNENFOR skiveomraadet rundt startsenteret —
+    //    histogramjustering begrenset til maalet (eiers forslag).
+    int    ring_detrend_win          = 0;
+    double ring_peak_ref_pct         = 100.0;
+    bool   ring_target_stretch       = false;
     int    ring_theta_samples        = 720;
     double ring_rho_sigma            = 1.2;   // fjernes den, faller C3-kalibrering
     double ring_r_max_frac           = 1.06;

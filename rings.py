@@ -78,11 +78,14 @@ def estimate_spacing_autocorr(H, min_lag, max_lag):
     return float(lag)
 
 
-def find_profile_peaks(H, min_frac, min_sep):
-    """Lokale maksima i 1D-profil, grådig etter høyde med minimumsavstand."""
+def find_profile_peaks(H, min_frac, min_sep, ref_pct=100.0):
+    """Lokale maksima i 1D-profil, grådig etter høyde med minimumsavstand.
+    ref_pct < 100: terskelen regnes mot denne persentilen i stedet for maks,
+    slik at én kjempetopp (bull-kanten) ikke drukner svake ytre ringer."""
     H = np.asarray(H, dtype=np.float64)
     n = len(H)
-    thresh = min_frac * np.max(H)
+    ref = np.max(H) if ref_pct >= 100.0 else np.percentile(H, ref_pct)
+    thresh = min_frac * ref
     idx = [i for i in range(1, n - 1)
            if H[i] >= thresh and H[i] >= H[i - 1] and H[i] > H[i + 1]]
     idx.sort(key=lambda i: -H[i])
@@ -322,6 +325,22 @@ def calibrate_and_refine(gray, center0, r_outer_est, cfg, debug_lines=None):
     sigma_rho = cfg.get('ring_rho_sigma', 3.0)
     n_iters = cfg.get('ring_refine_iters', 4)
 
+    # Histogramjustering begrenset til målet (flagg, 2026-11-14): lineær
+    # strekk med p1/p99 målt INNENFOR skiveområdet rundt startsenteret.
+    # Gjenoppretter gradientstyrke på kontrastkomprimerte bilder (gamma)
+    # uten å la bakgrunnen styre strekket.
+    if cfg.get('ring_target_stretch', False):
+        h_, w_ = gray.shape
+        yy, xx = np.ogrid[0:h_, 0:w_]
+        rr2 = (xx - float(center0[0])) ** 2 + (yy - float(center0[1])) ** 2
+        r_t = cfg.get('ring_r_max_frac', 1.06) * float(r_outer_est)
+        vals = gray[rr2 <= r_t * r_t]
+        if vals.size >= 100:
+            p1, p99 = np.percentile(vals, (1.0, 99.0))
+            if p99 - p1 >= 8.0:
+                g = (gray.astype(np.float32) - p1) * (255.0 / (p99 - p1))
+                gray = np.clip(g, 0, 255).astype(np.uint8)
+
     pre_sigma = cfg.get('ring_pre_blur_sigma', 0.0)
     if pre_sigma > 0:
         gray = cv2.GaussianBlur(gray, (0, 0), pre_sigma)  # demp moiré/aliasing
@@ -351,6 +370,13 @@ def calibrate_and_refine(gray, center0, r_outer_est, cfg, debug_lines=None):
     # holdes identisk med C++-porten.
     for it in range(n_iters):
         P = warp_polar_gray(gray, center, r_max, r_samples, theta_samples)
+        # Radiell detrend (flagg, 2026-11-14): trekk fra glidende snitt langs
+        # rho per vinkelrad. Glatte belysningsgradienter (vindu >> ringlinje,
+        # << ringavstand) forsvinner; tynne ringlinjer består. Mot gradlight-
+        # feilmodusen der rampens egen gradient utkonkurrerte ringlinjene.
+        dw = cfg.get('ring_detrend_win', 0)
+        if dw > 0:
+            P = P - cv2.blur(P, (max(3, int(dw)) | 1, 1))
         G = radial_gradient_abs(P, sigma_rho)
         H = G.mean(axis=0)
 
@@ -368,7 +394,8 @@ def calibrate_and_refine(gray, center0, r_outer_est, cfg, debug_lines=None):
                 return None
             peaks = find_profile_peaks(
                 H, cfg.get('ring_peak_min_frac', 0.12),
-                min_sep=max(3, int(cfg.get('ring_peak_min_sep_frac', 0.4) * delta0)))
+                min_sep=max(3, int(cfg.get('ring_peak_min_sep_frac', 0.4) * delta0)),
+                ref_pct=cfg.get('ring_peak_ref_pct', 100.0))
             # Ignorer topper helt inntil senteret (senterkors/markørklynge)
             peaks = [p for p in peaks if p[0] > 0.4 * delta0]
             fit = fit_ring_progression([p[0] for p in peaks], delta0, cfg)

@@ -584,3 +584,27 @@ som mulig neste steg i robusthetsarbeidet.
 Testmodus-spørsmålet er svart i chat (kort: ja, og alt kjernen må bidra
 med finnes allerede — hvert gate-felt krysser FFI per frame; resten er
 UI + logging).
+
+## Etterslep 2026-11-14: belysningsflaggene målt (alle negative), T-settet er andre oracle
+
+Tre normaliseringsforsøk mot gradlight-/gamma-kolonnene i matrisen, bak
+flagg (default av), målt hver for seg: radiell detrend, persentil-referanse
+for toppterskelen, og ditt forslag om histogramstrekk begrenset til målet.
+**Ingen av dem leverte**: målkolonnene sto stille eller falt, alle tre
+produserte nye feilsummer andre steder, og to av dem felte T5 (kravbilde,
+44/45). Tallene står i `core/ARCHITECTURE.md` («Belysningsflaggene
+2026-11-14»). Flaggene er beholdt, default av, slik at de kan re-evalueres
+billig mot EKTE feltfoto fra testmodusen (issue #17) — matrisen er
+syntetisk, og det er mulig ekte banebelysning oppfører seg annerledes.
+
+To varige biefunn fra runden:
+
+1. **`verify_tset_cpp.py`** — T-settet er nå andre oracle (din verifiserte
+   panel-fasit): 5 kravbilder (T1/T3/T5/T7/T8) som må bestå, 3 strekkmål
+   (T2 kuttet, T4 skjult treff → detekterbart mål 8/73, T6 +1 presisjon).
+   Kjør den sammen med verify_cset_cpp.py.
+2. **C++-porten har alltid treffdetektert på et σ=1,5-blurret bilde** —
+   pre-bluren i kalibreringen delte buffer med kallerens gråbilde
+   (sideeffekt; Python gjør det ikke). Oppdaget da en «opprydding» felte
+   C9. Frosset som bevisst avvik med kommentar i koden og oppføring under
+   «Numerikk-avvik» i `core/ARCHITECTURE.md`.

@@ -180,6 +180,17 @@ DEFAULT_CONFIG = {
     'circ_dot_vote_weight': 1.0,          # Vekt paa prikk-stemmer (x skive-stemmer). >1 forankrer
                                           # toppen paa det enkelte skuddets senterprikk i tette klynger
 
+    # Belysningsrobusthet i ringkalibreringen (2026-11-14, eksperimentflagg -
+    # default AV = eksakt gammel oppfoersel; se core/ARCHITECTURE.md):
+    'ring_detrend_win': 0,                # >0: trekk fra glidende snitt (rho-px) langs radius
+                                          # i polarbildet foer gradient (mot lysgradienter)
+    'ring_peak_ref_pct': 100.0,           # Toppterskel-referanse: persentil av profilen
+                                          # (100 = maks = gammel oppfoersel; bull-kanten
+                                          # druknet ytre ringer ved lav kontrast)
+    'ring_target_stretch': False,         # Lineaer strekk med p1/p99 maalt INNENFOR
+                                          # skiveomraadet (histogramjustering begrenset
+                                          # til maalet, eiers forslag)
+
     # Overlapp-pass (overlap.py): subterskel stemmekart + NCC for delvis-skjulte treff
     'hit_overlap_pass': True,
     'hit_overlap_trigger': 10,            # Kjoer kun hvis < dette antall treff funnet

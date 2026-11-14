@@ -2,6 +2,7 @@
 // Brukes av verify_cset_cpp.py for aa kjoere C-sett-oraklet mot C++-kjernen.
 // --debug: skriv mellomsteg (skjermquad, ytre sirkel, kalibrering) til stderr.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <opencv2/imgcodecs.hpp>
 
@@ -106,6 +107,11 @@ int main(int argc, char** argv) {
     }
 
     bestefar::Config cfg;   // defaults = referanseverdiene
+    // Eksperiment-knotter (kun CLI, for A/B-maaling med _probe_robustness_cpp.py
+    // uten rebuild — biblioteket/appen bruker alltid config.h-defaults):
+    if (const char* e = std::getenv("BF_RING_DETREND")) cfg.ring_detrend_win = std::atoi(e);
+    if (const char* e = std::getenv("BF_RING_PEAKPCT")) cfg.ring_peak_ref_pct = std::atof(e);
+    if (const char* e = std::getenv("BF_RING_STRETCH")) cfg.ring_target_stretch = std::atoi(e) != 0;
     const auto res = bestefar::analyze_target(img, cfg);
 
     const char* status_str = "ERROR_INTERNAL";

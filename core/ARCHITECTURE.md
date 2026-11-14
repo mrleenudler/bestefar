@@ -63,6 +63,16 @@ header-only (`preprocess.h`, ingen `.cpp`).
   `numpy_compat.h` med numpy-semantikk (lineær interpolasjon; reflect-kant;
   lokale maksima m/høydeterskel).
 - **np.linalg.lstsq / eigh:** `cv::solve(DECOMP_SVD)` / `cv::eigen`.
+- **Treffdeteksjonen ser et sigma=1,5-blurret bilde i C++, ikke i Python
+  (oppdaget 2026-11-14, deretter FRYST som bevisst).** `calibrate_and_refine`s
+  pre-blur delte buffer mellom src og dst, saa kallerens graabilde ble blurret
+  som sideeffekt — og `analyze_core` kjoerer `detect_hits` paa samme buffer
+  etterpaa (etter perspektivretting skjer det til og med to ganger). Python
+  rebinder lokalt og har aldri hatt sideeffekten. Utilsiktet fra porten av,
+  men 10/10-oraklet staar paa den: en «opprydding» til egen buffer felte C9.
+  Naa eksplisitt in-place med kommentar i `rings.cpp`. Merk at
+  `ring_target_stretch`-flagget lager en kopi foerst og dermed slaar
+  sideeffekten av — det inngaar i hva flagget maaler.
 
 ### Minne og tråder
 
@@ -376,6 +386,34 @@ bilder trigger naa, mot 52 foer. Det er villet: testfotoene er haandtatt
 uten skannerramma, og i live bruk er svaret at brukeren rygger litt til
 hele skjermen er inne — alternativet er en capture som kan gi gal sum.
 Statisk enkeltbilde kan uansett ikke maale stabilitetsvinduet.
+
+### Belysningsflaggene 2026-11-14: tre normaliseringsforsoek, alle maalt negative
+
+Motivert av gradlight- (7/10) og gamma 0,6-kolonnene (6/10). Tre flagg,
+implementert synkront i begge implementasjoner, default AV, maalt hver for
+seg mot begge orakler + T-settet (`verify_tset_cpp.py`, nytt — eier-
+verifisert fasit) + full matrise (baseline 116/150):
+
+| Flagg | Idé | Resultat |
+|---|---|---|
+| `ring_detrend_win` (15) | trekk fra glidende snitt langs rho foer gradient | 117/150, men MAALKOLONNEN gradlight falt 7→6, glare 9→8, nye feilsummer (C6 tilt_x+20 6/44; C3 gradlight 9/73), og T5 (kravbilde) falt til 44/45. Vindusfeiing viste knivsegg: Python-C9 feiler ved nettopp 31 men ikke 25/41/51/71. |
+| `ring_peak_ref_pct` (99) | toppterskel mot persentil i stedet for maks (mot bull-kant-dominans) | 114/150, maalkolonnen gamma UENDRET (6/10), nye feilsummer (C3 tilt_y-10 9/73) og tapte celler. |
+| `ring_target_stretch` (paa) | lineaer p1/p99-strekk maalt innenfor skiveomraadet (eiers forslag) | 113/150, gamma UENDRET (6/10), ny feilsum (C6 scale0.7 6/52), C2 tilt_x+10 PASS→avvist, og T5 falt til 44/45. |
+
+Konklusjon: gradlight-/gamma-avvisningene skyldes ikke det terskel-/
+baseline-bildet hypotesene antok — kalibreringskjeden er finstemt rundt
+profilens eksakte form, og enhver omforming destabiliserer mer enn den
+retter, ogsaa paa kravbilder. Flaggene BEHOLDES (default av) som
+eksperimentknotter: matrisen er syntetisk, og ekte feltfoto fra testmodusen
+(issue #17) kan re-evaluere dem billig via CLI-miljoevariablene
+`BF_RING_DETREND`/`BF_RING_PEAKPCT`/`BF_RING_STRETCH` (kun CLI; appen
+bruker alltid defaults).
+
+Biefunn med egen verdi: forsoekene avdekket at **C++-porten alltid har
+kjoert treffdeteksjonen paa et sigma=1,5-blurret bilde** (delt buffer i
+pre-bluren — se «Numerikk-avvik», naa fryst som bevisst), og at T-settet
+fungerer som andre oracle (`verify_tset_cpp.py`, 5 kravbilder + 3
+straekkmaal).
 
 ### Kutt-porten v2: maalomraadet i framen, ikke hele skjermen (2026-11-13)
 
