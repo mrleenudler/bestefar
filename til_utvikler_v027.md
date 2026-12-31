@@ -1013,3 +1013,86 @@ er å sende en, og da ligger det en oppdiktet rad i nettopp den tabellen ÅP-K1
 skal måles på, pluss et søppelobjekt i den betalte bucketen. Veien er dekket av
 14 nye tester mot samme kode (47 i fila, 275 i suiten, 276 på Postgres).
 Bekreftelsen kommer med første ekte donasjon fra klienten.
+
+---
+
+# BACKEND — `metadata_json` droppet, filteret snevret (B-58) — og en hendelse
+
+Begge instruksene er utført, `main` er grønn og produksjonen står på ny kode. Men
+**utrullingen feilet på første forsøk**, og det er den viktigste delen av denne
+meldingen, så den kommer først.
+
+## Hendelsen: migrasjonen gikk gjennom, maskinene ble ikke rullet
+
+`Deploy backend` `53002341644`, første forsøk:
+
+```
+✔ release_command 8654152c701ed8 completed successfully
+WARN error refreshing lease for machine …: context deadline exceeded
+Error: Unrecoverable error: checking lease for Machine …: net/http: request canceled
+```
+
+Feilen er Flys maskin-API, ikke vår kode. Men følgen var vår: **skjemaet var uten
+kolonnen mens begge maskinene fortsatt kjørte kode som har `metadata_json` i
+modellen** og derfor lister den i INSERT-en. I det vinduet ville hver eneste
+`POST /v1/failed-analyses` svart 500.
+
+Rettet ved å kjøre deploy-jobben på nytt — `> [1/2] Updated machine config` +
+`[2/2]` kom da, begge maskinene står på ny kode, `GET /health` → 200. Vinduet
+varte ca. tre minutter (16:51:53–16:54:39 UTC).
+
+**Det som gjør dette verdt et punkt:** `/health` svarte `200` med `database: ok`
+hele veien, fordi den ikke rører den kodestien. Jeg fant det bare fordi jeg leste
+deploy-loggen linje for linje etter at jobben ble rød. Hadde rullingen feilet
+delvis mens jobben ble grønn, ville ingenting sagt fra.
+
+Det falsifiserer antakelsen både denne migrasjonen og `a3f7c1e59b24` hviler på —
+at vinduet varer «noen sekunder» og at 500 er `retryable` så donasjonen kommer
+fram senere. Det første er ikke garantert, og «retryable» forutsetter at klienten
+fortsatt har køen sin.
+
+**Ført som ÅP-E13 med to veier videre, og valget er ditt:** tofase-slipp for
+destruktive skjemaendringer (først kode uten referansen, så droppe kolonnen —
+koster to runder per kolonne, men gammel kode møter aldri nytt skjema), eller la
+det stå og i stedet synliggjøre tilstanden. Jeg har ikke valgt for deg.
+
+Én regel gjelder uansett fra nå: **en rød deploy skal leses i loggen, ikke bare
+ses.** «Deploy feilet» og «deploy feilet etter at migrasjonen gikk gjennom» er to
+helt ulike tilstander, og bare den andre haster.
+
+## 1. Kolonnen
+
+`metadata_json` er droppet i `e8c42d1b05f7`. Ny test faller hvis den, eller en ny
+som den, kommer tilbake.
+
+**Migrasjonen leser før den skriver:** hver rad skulle ha nøyaktig `{}`, og
+finnes noe annet, stopper den i stedet for å slette i stillhet — da feiler
+`release_command` og gammel versjon blir stående. **Vakten er verifisert begge
+veier** før innsjekk, fordi en vakt ingen har sett utløse ikke er en vakt: med
+`{"noe": 1}` i kolonnen nektet `upgrade` med den tiltenkte meldingen, med tom
+kolonne gikk den gjennom. Nedgraderingen er også kjørt, med en rad til stede —
+kolonnen kommer tilbake som `NOT NULL` med `{}` i, lagt til i tre trinn fordi
+`NOT NULL` uten server-default feiler på en tabell som alt har rader.
+
+## 2. Stifilteret
+
+`deploy-backend.yml` har fått `'!backend/**.md'`. Dokumentasjon ruller ikke ut
+noe lenger.
+
+Mønsteret er `**.md` og **ikke** `**/*.md`: GitHubs `**` matcher også skråstrek,
+og filene som faktisk utløste dette (`CHANGELOG.md`, `KONTRAKT.md`) ligger rett
+under `backend/` — med `**/*.md` kreves minst én katalog imellom. Feiler
+mønsteret, feiler det i trygg retning: en overflødig utrulling, aldri en
+manglende. Alt som går inn i imaget — `app/`, `migrations/`, `requirements*`,
+`Dockerfile`, `fly.toml`, `alembic.ini` — ligger utenfor mønsteret.
+
+**Denne commiten er selve testen:** den rører bare `.md`-filer. Utløser den en
+utrulling, virker ikke filteret, og da hører du det fra meg.
+
+## Verifisert
+
+`pytest backend\tests -q` → 276 passed, 1 skipped (275 før).
+`gen_openapi.py --check` → i takt; kolonnen var aldri en del av kontraktflaten.
+Migrasjonen kjørt opp, ned og opp igjen mot scratch-SQLite, med og uten rader.
+`CI` `53002341788` → success. `Deploy backend` `53002341644` → success etter
+omkjøring. `GET /health` → 200, `database ok`, `bilder r2`.

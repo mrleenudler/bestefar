@@ -199,6 +199,26 @@ Verifisert før commit: `pytest backend\tests -q` → **276 passed, 1 skipped**
 kontraktflaten); migrasjonen kjørt opp, ned og opp igjen mot en scratch-SQLite,
 med og uten rader; `yaml.safe_load` på begge arbeidsflytfilene.
 
+**Utrullingen feilet på første forsøk, og det er verdt å vite hvordan** (`Deploy
+backend` `53002341644`, commit `b2d7a21`). `release_command: alembic upgrade
+head` → «completed successfully», altså **migrasjonen gikk gjennom** — men
+`flyctl` falt på Flys maskin-API: `error refreshing lease … context deadline
+exceeded`, `Unrecoverable error: checking lease for Machine …`. Maskinene ble
+ikke rullet.
+
+Tilstanden det etterlot: skjema uten kolonnen, mens begge maskinene kjørte kode
+som fortsatt har `metadata_json` i modellen. **Hver `POST /v1/failed-analyses`
+ville svart 500 i det vinduet**, og `GET /health` svarte `200` med
+`database: ok` hele tiden, fordi den ikke rører den kodestien. Varighet ca. tre
+minutter (16:51:53–16:54:39 UTC), avsluttet ved å kjøre deploy-jobben på nytt:
+`> [1/2] Updated machine config` + `[2/2]`, begge maskinene på ny kode,
+`GET /health` → 200.
+
+Det falsifiserer antakelsen både denne migrasjonen og `a3f7c1e59b24` hviler på —
+at vinduet varer «noen sekunder». Ført som **ÅP-E13** med de to veiene videre
+(tofase-slipp for destruktive skjemaendringer, eller synliggjøring av
+tilstanden). Ingen av dem er valgt; det er eiers avveining.
+
 ## 2026-08-23
 
 **§4 — `/.well-known/assetlinks.json`** (B-55). Android App Links-erklæringen

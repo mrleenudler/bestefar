@@ -572,6 +572,53 @@ Begge er én `flyctl secrets set ANDROID_CERT_FINGERPRINTS=…` eller én linje 
 Konsekvens i dag: telefoninvitasjoner til lag får `delivery_status: failed` med
 lenken vedlagt, så klienten kan dele den via ACTION_SEND (backend_spec §4).
 
+### ÅP-E13 — Migrasjonen kan lykkes mens utrullingen feiler, og da står gammel kode mot nytt skjema
+
+**Observert i produksjon 2026-12-31**, under utrullingen av `e8c42d1b05f7`
+(droppet `metadata_json`). `Deploy backend` `53002341644`, første forsøk:
+
+```
+✔ release_command 8654152c701ed8 completed successfully
+WARN error refreshing lease for machine …: context deadline exceeded
+✖ [1/2] Failed to clear lease for 0804d76be264d8: lease not found
+Error: Unrecoverable error: checking lease for Machine …: net/http: request canceled
+```
+
+**Migrasjonen gikk gjennom. Maskinrullingen gjorde det ikke.** Feilen er Flys
+maskin-API (lease-kall som time-er ut), ikke vår kode — men følgen er vår:
+skjemaet var uten kolonnen, mens begge maskinene fortsatt kjørte kode som har
+`metadata_json` i modellen og dermed lister den i INSERT-en. I det vinduet ville
+**hver eneste `POST /v1/failed-analyses` svart 500**. Rettet ved å kjøre
+deploy-jobben på nytt; `> [1/2] Updated machine config` og `[2/2]` kom da, og
+begge maskinene står nå på ny kode. Vinduet varte ca. tre minutter
+(16:51:53–16:54:39 UTC).
+
+**Det som gjør dette til et punkt og ikke bare uflaks:** `GET /health` svarte
+`200` med `database: ok` hele veien, fordi den ikke rører den kodestien. Vi hadde
+altså ingen måte å se tilstanden på utenfra. Jeg oppdaget den bare fordi jeg
+leste deploy-loggen linje for linje etter at jobben ble rød — hadde jobben vært
+grønn og bare rullingen delvis feilet, ville ingenting sagt fra.
+
+**Antakelsen som ble falsifisert:** både `a3f7c1e59b24` og `e8c42d1b05f7`
+begrunner engrepsmigrasjonen med at vinduet varer «noen sekunder» og at 500 er
+`retryable`, så donasjonen kommer fram senere. Det første er ikke garantert.
+Varer vinduet til noen oppdager det manuelt, er «retryable» avhengig av at
+klienten fortsatt har køen sin.
+
+Åpent, og det er en avveining eier bør ta:
+
+- **Tofase-slipp for destruktive skjemaendringer** (expand/contract): først
+  slippe kode som ikke refererer kolonnen, så droppe den i en senere utrulling.
+  Da er det aldri gammel kode mot nytt skjema, uansett hvor lenge rullingen
+  henger. Prisen er to runder per kolonnefjerning.
+- **Eller: la det stå, og gjør tilstanden synlig** — noe som sier fra når
+  `release_command` har kjørt men maskinene ikke er rullet. Billigere, men
+  oppdager feilen i stedet for å hindre den.
+
+Det som uansett gjelder fra nå: **en rød deploy skal leses i loggen, ikke bare
+ses.** «Deploy feilet» og «deploy feilet etter at migrasjonen gikk gjennom» er
+to helt ulike tilstander, og bare den andre krever handling med én gang.
+
 ---
 
 ## E. Uavklart teknisk retning
