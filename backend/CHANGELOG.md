@@ -77,8 +77,23 @@ Verifisert før commit: alle 37 pinnede pakker finnes som hjul for målplattform
 `pytest backend\tests -q` → 261 passed, 1 skipped; `gen_openapi.py --check` → i
 takt; begge arbeidsflytfilene parser (`yaml.safe_load`, jobbene intakte).
 
-At selve installasjonen fra låsen virker i CI og at imaget bygger, kan bare
-kjøringen vise — den føres inn under når den har svart.
+**Verifisert etter push** (commit `b07422c`), og det er kjøringene som sier det,
+ikke antakelsen:
+
+- `CI` `52987992533` → success, alle tre jobbene. Steget `Installer (laast)`
+  installerte nøyaktig de 43 pakkene i dev-låsen — `Successfully installed`-linja
+  i loggen stemmer navn for navn og versjon for versjon med fila.
+- `Deploy backend` `52987992469` → success. Byggloggen viser
+  `COPY requirements.lock .` og
+  `RUN pip install --no-cache-dir -r requirements.lock`, så imaget er bygget fra
+  låsen og ikke fra kravfila.
+- `GET https://bestefar-api.fly.dev/health` → 200,
+  `{"status":"ok","env":"prod","database":"ok","mailer":"resend","push":"fcm","escrow":"ok","bilder":"r2"}`.
+  Prosessen starter altså på det låste settet, og ingen av undersystemene falt
+  ut av et versjonsløft.
+
+Det `/health` **ikke** beviser, er at det er den nye låsen som svarer — gammel og
+ny kode gir samme svar her. Den påstanden hviler på byggloggen over.
 
 **Kjent luke:** ingenting i CI sjekker at låsen er i takt med `requirements.txt`
 — `uv pip compile` har ingen `--check`. Se B-56.
