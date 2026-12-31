@@ -29,6 +29,12 @@ backend/.venv/
 backend/.env
 backend/.pytest_cache/
 
+# Feltmateriale: fotografier av apparatskjermen, tatt paa bane. Skjermen KAN
+# vise navn og medlemsnummer ved stevnebruk (AAPNE_PUNKTER AAP-U15), og
+# katalogen er flere hundre MB. Den deles direkte, ikke gjennom repoet.
+# Fjernes ikke uten at AAP-U15 er avklart av eier.
+Felttest/
+
 # LibreOffice-laasefiler
 .~lock.*#
 
