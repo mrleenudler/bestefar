@@ -1,0 +1,57 @@
+# Fasit for felttesten 2026-12-29 (skytebane, app 0.37, kjerne 1.1.0, S24).
+# Lest fra apparatskjermen i hvert bilde og VERIFISERT AV EIER 2026-12-31.
+# Samme format og rolle som hits_truth.txt (C-settet) og hits_truth_tset.txt
+# (T-settet): fasiten ligger i repoet, bildene gjoer det ikke.
+#
+# Bildene ligger i Felttest/2026-12-29/bilder/ og er bevisst utenfor repoet
+# (.gitignore, commit dbbc7e1). Navnet her er tidsstempelet alene; filene paa
+# disk har appens eget verdikt som suffiks (..._3treff_sum21.jpg), og det er
+# IKKE en del av identiteten. Oppslag skjer paa prefiks.
+#
+# "Antall" er DETEKTERBART maal, ikke skjermens skuddtall: en markoer som er
+# helt skjult bak en annen kan ikke detekteres og telles derfor ikke med.
+# Summen er justert tilsvarende. Samme konvensjon som T4 i hits_truth_tset.txt.
+#
+# Brukes av _probe_field_flags.py. Gjennomgangen som ga fasiten staar i
+# Felttest/2026-12-29/RAPPORT.md.
+
+# --- standardvisning, skive med skudd -------------------------------------
+bestefar_20261229_134339   3   21   8.5/4.2/9.9
+bestefar_20261229_134508   3   21   8.5/4.2/9.9, samme serie som 134339
+bestefar_20261229_135811   1    8   8.4, gjenskinnsbaand over skiva
+bestefar_20261229_135845   1    8   8.4, samme serie
+bestefar_20261229_135916   2   17   8.4/9.1, to tette skudd
+bestefar_20261229_140003   3   25   8.4/9.1/8.7, skiva langt unna
+bestefar_20261229_140042   3   25   8.4/9.1/8.7
+bestefar_20261229_140107   3   25   8.4/9.1/8.7, langt unna
+bestefar_20261229_140146   3   25   8.4/9.1/8.7, kraftig gjenskinn
+bestefar_20261229_140155   3   25   8.4/9.1/8.7
+bestefar_20261229_140228   3   25   8.4/9.1 utledet, 8.7 lest; gjenskinn
+bestefar_20261229_140251   3   25   8.4/9.1 utledet, 8.7 lest; gjenskinn
+bestefar_20261229_140311   3   25   8.4/9.1/8.7, gjenskinn over skiva
+bestefar_20261229_142716   8   65   9 skudd sum 73, én markoer skjult -> 8/65
+bestefar_20261229_143749   1    9   9.8
+bestefar_20261229_143824   1    9   9.8, samme serie
+bestefar_20261229_144402   3   24   9.8/7.9/8.9
+bestefar_20261229_144419   3   24   9.8/7.9/8.9, samme serie
+
+# --- tom skive: riktig svar er 0 treff eller en avvisning ------------------
+bestefar_20261229_133843   0    0   SUM 0, tom skuddtabell
+bestefar_20261229_133904   0    0   SUM 0, samme tomme skive
+bestefar_20261229_133938   0    0   SUM 0, tom skuddtabell
+
+# --- utenfor fasiten (ikke scorbare; staar her for sporbarhet) -------------
+# 150932   DFS 15 m, salong. Skjermen viser bare de 5 siste av 25 skudd, saa
+#          summen kan ikke verifiseres mot fotoet. Se AAP-K5.
+# 142755   zoomvisning (AAP-K5); riktig svar er en avvisning
+# 142830   zoomvisning, uskarp; riktig svar er en avvisning
+# 142840   zoomvisning; riktig svar er en avvisning
+# 143719   zoomvisning; riktig svar er en avvisning
+# 135751   gjenskinn dekker ringomraadet; avvist, og det er riktig
+# 140127   langt unna + skraatt; avvist, og det er riktig
+# 140211   langt unna; avvist, og det er riktig
+# 124651   ingen skive i motivet
+# 124949   ingen skive i motivet; gatingen utloeste likevel (AAP-K1)
+# 125008   ingen skive i motivet
+# 125119   ingen skive i motivet
+# 125535   ingen skive i motivet

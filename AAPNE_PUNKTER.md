@@ -191,6 +191,13 @@ replay av hele økten mot alternative terskelsett:
   0,0493 og 0,0469, rett under taket. Forbehold: 0,01 gir nøyaktig samme
   utvalg, så materialet plasserer grensen et sted i 0,02–0,0245 og ikke på
   0,02 presist.
+  **IKKE GJENNOMFØR DENNE ENNÅ (eier, 2026-12-31):** terskelen skal ikke
+  røres før robusthetseksperimentet er ferdig. Grunnen er at den er målt på
+  materiale der 23 av 34 bilder gir flere svar under støy (ÅP-K8), og en
+  terskel flyttet på det grunnlaget kan ikke skilles fra en terskel flyttet
+  på flaks. ÅP-K7 viser dessuten at mekanismen er vinduslengden og ikke
+  tallet, så en endring nå ville låst feil knott. Forslaget står — det er
+  utsatt, ikke forkastet.
 * `min_bull_width_frac` og `min_screen_width_frac` endrer **ingenting** i noen
   retning — de er aldri den bindende porten i det øyeblikket kjernen knipser.
 * `min_ring_evidence` 2 → 1 gir +2 riktige og +1 feil, og den ene feilen er
@@ -223,15 +230,12 @@ Tidsgrensen skiller altså ikke mellom de to tilfellene, og kan ikke gjøre det.
 rapporten (vis tidsgrense-resultatet som usikkert, eller begrens tidsgrensen til
 testmodus).
 
-**En grense for hva terskelkalibrering kan oppnå, oppdaget i samme runde:**
-23 av de 34 bildene gir **mer enn ett svar** når bildet forstyrres med ±1 LSB
-støy — mindre enn forskjellen mellom to JPEG-dekodere. Telefonen og
-desktop-CLI-en er uenige om 18 av 34 bilder med samme kjerneversjon, og de
-stabile bildene er i all hovedsak de samme som begge er enige om og som ga
-riktig sum. Marginale bilder ligger på en knivsegg, og **en terskel flytter
-grensen uten å fjerne knivseggen**. `verify_cset_cpp.py` kan ikke se dette:
-alle ti C-bildene ligger i den stabile klassen. Tallene og metoden står i
-rapportens §5; eget punkt bør vurderes opprettet av kjernen.
+**En grense for hva terskelkalibrering i det hele tatt kan oppnå ble oppdaget
+i samme runde, og den har eget punkt: ÅP-K8.** Kort: 23 av de 34 bildene gir
+mer enn ett svar under ±1 LSB støy, og marginale bilder ligger dermed på en
+knivsegg som ingen terskel fjerner. **Den er en forutsetning for dette
+punktet** — en terskel kalibrert mot ustabile bilder er ikke kalibrert mot
+noe. Detaljene hører i ÅP-K8 og gjentas ikke her.
 
 **Åpent, og eid av kjernen:** selve kalibreringen. Én økt, én bane, én telefon,
 ett lysforhold — tallene over er målinger, ikke en ferdig kalibrering, og
@@ -892,7 +896,7 @@ er oppfølging over tid i utrullingen:
   knips) eller i analysen (knips, men si at det var for langt unna). De to gir
   svært ulik brukeropplevelse, og valget er ikke tatt.
 
-**Forutsetning som må være på plass før målingen betyr noe:** se ÅP-K1 om at
+**Forutsetning som må være på plass før målingen betyr noe:** se **ÅP-K8** —
 23 av 34 feltbilder gir mer enn ett svar under ±1 LSB støy. De fjerne bildene
 er i den ustabile klassen. En avstandsgrense kalibrert mot dem kalibreres mot
 støy, ikke mot avstand.
@@ -945,12 +949,81 @@ oscillerer.
    `stability_frames` uten å koste UX, siden det ikke er et holdekrav.
 3. **Terskelverdien.** ÅP-K1 foreslår 0,05 → 0,02 på grunnlag av denne økten.
    Det hjelper på *disse* bildene, men fjerner ikke mekanismen: et mål som
-   oscillerer rundt 0,02 vil gjøre nøyaktig det samme.
+   oscillerer rundt 0,02 vil gjøre nøyaktig det samme. **Eier har satt
+   endringen på vent (2026-12-31)** til robusthetseksperimentet er ferdig —
+   se ÅP-K1. Rekkefølgen er riktig vei: dette punktet sier at tallet ikke er
+   knotten, så å flytte det først ville vært å låse feil skrue.
 
 **Sammenhengen med over-deteksjonen er direkte:** fem av de sju
 over-deteksjonsbildene i ÅP-U14 har målbart gjenskinn, og kjernen leser
 lysstripa som skuddmerker. Gaten er derfor ikke en komfortfunksjon — den er
 det eneste som står mellom taklampa og en oppdiktet poengsum.
+
+### ÅP-K8 — Svaret er ikke reproduserbart på marginale bilder · label `kjerne`
+
+*Opprettet 2026-12-31 på eiers instruks. Sto først som et avsnitt i ÅP-K1;
+flyttet hit fordi det ikke er en terskelsak — det er en forutsetning for alle
+terskelsaker, og ville blitt lest som en fotnote der.*
+
+**Funnet.** 23 av de 34 feltbildene fra 2026-12-29 gir **mer enn ett svar** når
+bildet forstyrres med ±1 LSB tilfeldig støy. ±1 LSB er mindre enn forskjellen
+mellom to JPEG-dekodere.
+
+```
+140042   uforstyrret: OK 4/33   med støy: OK 3/25 x3, OK 4/33 x1   (fasit 25)
+140311   uforstyrret: REJECTED_NO_RINGS
+                      med støy: OK 10/77, OK 10/70, NO_RINGS, INVALID_TARGET
+134339   uforstyrret: OK 3/21   med støy: OK 3/21 x4     <- stabil
+```
+
+Uavhengig bekreftelse fra en annen vinkel: **telefonen og desktop-CLI-en er
+uenige om 18 av 34 bilder med samme kjerneversjon 1.1.0**, og 12 av
+uenighetene betyr noe for brukeren (godkjent mot avvist, eller ulik sum). De
+to pikselveiene skiller seg bare ved JPEG-dekoder og fargekonvertering.
+
+**Mønsteret er rent.** De 11 stabile bildene er i all hovedsak de samme som
+telefon og desktop er enige om, og de samme som ga riktig sum. De ustabile er
+de marginale: langt unna, gjenskinn, skråstilt. På juli-settet: 2 av 9
+ustabile, og de to er nøyaktig de to der app og CLI er uenige.
+
+**Hvorfor dette er et eget punkt og ikke en detalj:**
+
+1. **Det setter et tak på terskelkalibrering.** En terskel flytter grensen
+   mellom «slipper gjennom» og «stoppes»; den fjerner ikke at bildet rett
+   innenfor grensen kan gi to ulike svar. ÅP-K1 kan derfor ikke lukkes
+   grundigere enn dette punktet tillater.
+2. **Det ugyldiggjør målinger som ser gyldige ut.** Re-evalueringen av
+   belysningsflaggene (`core/ARCHITECTURE.md`, 2026-12-31) ga `stretch` 49/84
+   mot baseline 43/84 — en tilsynelatende klar gevinst, som forsvant da den
+   ble sett på de stabile bildene alene (30/36 mot 29/36). Verre: `stretch`
+   ga 4/4, **0/4** og 4/4 på tre foto av samme uendrede serie.
+3. **Oraklene kan ikke se det.** Alle ti C-bildene ligger i den stabile
+   klassen, så `verify_cset_cpp.py` er 10/10 uansett. Det er ikke en feil ved
+   oraklet — det er at oraklet aldri har inneholdt et marginalt bilde.
+4. **Konfidensmålet fanger det ikke** (ÅP-K3). 140042 hadde konfidens 0,804 og
+   lå ett LSB fra et annet svar.
+
+**Åpent, og eid av kjernen:**
+
+* **Hvor i kjeden ligger knivseggen?** Ikke undersøkt. Kandidatene er ytre
+  sirkel, ringkalibreringen og treffdeteksjonen, og metoden som virker står i
+  `core/ARCHITECTURE.md` («dump C++-cropen, kjør Python-stadiene på den,
+  binærsøk i stadiekjeden»). Uten dette vet vi at det svinger, ikke hva som
+  svinger.
+* **Skal ustabiliteten måles og rapporteres, eller dempes?** De to er ulike
+  prosjekter. Et stabilitetsmål (kjør N ganger med støy, rapporter antall
+  distinkte svar) er ~30 linjer rundt CLI-en og ville gjort «hvor nær kanten
+  ligger dette bildet» til et tall som i dag ikke finnes noe sted. Å *dempe*
+  den er et numerikkprosjekt uten kjent omfang.
+* **Bør et ustabilt svar nå brukeren i det hele tatt?** Hvis kjernen kunne
+  vite at et bilde er marginalt, er det et bedre signal enn konfidens. Det
+  krever at målet over finnes først.
+
+**Det materialet trenger for å kunne lukkes:** flere bilder i den *stabile*
+klassen. 9 stabile feltbilder gir en oppløsning på ~1/36 per konfigurasjon, og
+forskjellene robusthetsarbeidet leter etter er mindre enn det. Dette punktet
+er derfor flaskehalsen for ÅP-K1, ÅP-K6 og alt videre robusthetsarbeid på
+feltmateriale — ikke bare et eget problem.
 
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
@@ -997,8 +1070,9 @@ Tre ting materialet avklarer som `Testsett/` ikke kunne:
    over skiva, som kjernen leser som treff. Verst: tre ekte skudd
    (8,4 / 9,1 / 8,7, sum 25) ble til ti treff og 77 poeng, der de tre ekte var
    scoret **helt riktig** og de sju andre lå langs stripa. Den klassen er et
-   *lys*-problem, og gjenskinnsporten (ÅP-K1, forslaget om 0,05 → 0,02) tar to
-   av dem før analysen i det hele tatt kjører.
+   *lys*-problem, og gjenskinnsporten (ÅP-K1, forslaget om 0,05 → 0,02 — på
+   vent til robusthetseksperimentet er ferdig) tar to av dem før analysen i
+   det hele tatt kjører.
 2. **To av de sju har ikke gjenskinn i det hele tatt (0 % av rammene), og de er
    de interessante for dedupliseringen.** Det ene er den rene saken: to skudd
    tett sammen (8,4 / 9,1, sum 17) lest som tre treff og 26 poeng, på en gatet
@@ -1014,7 +1088,7 @@ Tre ting materialet avklarer som `Testsett/` ikke kunne:
    *stabilt* feil, altså en ekte deteksjonssvakhet og ikke numerisk støy.
 
 **Advarsel før dette brukes til kalibrering:** 23 av de 34 desemberbildene gir
-mer enn ett svar under ±1 LSB pikselstøy (ÅP-K1, rapportens §5). Et
+mer enn ett svar under ±1 LSB pikselstøy (**ÅP-K8**). Et
 treffantall målt på et marginalt bilde er ikke en reproduserbar observasjon, og
 et dedupliseringsmål kalibrert mot slike bilder kalibreres mot støy. De fem
 gjenskinnsbildene i punkt 1 er alle i den ustabile klassen og duger ikke til

@@ -415,6 +415,58 @@ pre-bluren — se «Numerikk-avvik», naa fryst som bevisst), og at T-settet
 fungerer som andre oracle (`verify_tset_cpp.py`, 5 kravbilder + 3
 straekkmaal).
 
+### Re-evalueringen mot ekte feltfoto 2026-12-31: konklusjonen staar
+
+Avsnittet over lovet at flaggene kunne re-evalueres «billig» naar ekte
+feltfoto fantes. De finnes naa (felttest 2026-12-29, 21 scorbare bilder med
+eier-verifisert fasit per skudd). Scriptet er `_probe_field_flags.py`;
+raatabellen ligger i `Felttest/2026-12-29/flagg_resultat.txt`.
+
+**Metoden maatte endres, og det er selve funnet.** 23 av 34 feltbilder gir mer
+enn ett svar under ±1 LSB pikselstoey — mindre enn forskjellen mellom to
+JPEG-dekodere (AAP-K1). Ett CLI-kall per bilde per flagg ville maalt stoey.
+Hver celle kjoeres derfor R = 4 ganger (én uforstyrret + 3 med stoey, samme
+trekninger for alle flagg), og telles som «traff fasiten x av 4».
+
+| Flagg | alle 21 bilder | kun de 9 stabile |
+|---|---|---|
+| baseline (av) | 43/84 | **29/36** |
+| `ring_detrend_win` (15) | 44/84 | 27/36 |
+| `ring_peak_ref_pct` (99) | 46/84 | 29/36 |
+| `ring_target_stretch` (paa) | 49/84 | 30/36 |
+
+**`SUM alle` ser ut som om `stretch` vinner (+6), og den kolonnen maa ikke
+leses.** Gevinsten ligger nesten utelukkende paa ustabile bilder, og den
+inneholder sin egen motsigelse: 140042/140107/140155 er tre foto av SAMME
+uendrede serie, og `stretch` gir 4/4, **0/4** og 4/4 paa dem. Et flagg som
+svarer forskjellig paa tre bilder av samme motiv maaler ikke motivet.
+
+Paa de stabile bildene — den eneste kolonnen der et tall betyr noe — ligger
+alle fire innenfor 27–30 av 36, og `detrend15` er den eneste som er tydelig
+daarligere (−2, samme retning som i november). **Ingen flagg skal skrus paa.**
+
+To ting feltmaterialet derimot avgjorde, som matrisen ikke kunne:
+
+1. **Ingen av flaggene roerer gjenskinnsklassen.** 140146/140228/140251/140311
+   er 0/4 i *alle fire* konfigurasjoner. Gjenskinn er ikke et
+   ringkalibreringsproblem og lar seg ikke normalisere bort — det hoerer i
+   gatingen (AAP-K7).
+2. **Avstandsfeilen er deterministisk.** 140003 er 0/4 i alle konfigurasjoner
+   og samtidig stabil under stoey: desktop gir konsekvent 5/42 mot fasit 3/25.
+   Det er en ekte deteksjonssvakhet, ikke numerisk flaks (AAP-K6).
+
+Det ene enkeltresultatet som er verdt aa merke seg: `peak_ref_pct` tar 133843
+(tom skive) fra 0/4 til **4/4**, altsaa fra fantomtreff til korrekt ingenting.
+Men 133904 er et foto av den SAMME tomme skiva, og der hjelper flagget ikke
+(1/4). Heller ikke det er reproduserbart paa tvers av to bilder av samme
+motiv, og det er for tynt til aa baere en endring.
+
+**Hva som maa til for at dette skal kunne avgjoeres:** flere bilder i den
+stabile klassen. 9 stabile bilder gir en oppoesning paa ~1/36 per flagg, og
+forskjellene vi leter etter er mindre enn det. Reproduserbarheten (AAP-K1) er
+dermed ikke bare et eget problem — den er flaskehalsen for ethvert
+robusthetsarbeid paa feltmateriale.
+
 ### Kutt-porten v2: maalomraadet i framen, ikke hele skjermen (2026-11-13)
 
 v1 over levde ett doegn. Eier meldte tilbake at C-blokkeringene var for
