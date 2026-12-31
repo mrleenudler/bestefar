@@ -449,7 +449,16 @@ class AvansertActivity : AppCompatActivity() {
                     (if (store.alwaysShowStartup) "på" else "av"),
                 getString(R.string.dev_add_friend),
                 getString(R.string.dev_api_url),
-                getString(R.string.dev_backup_selftest))) { _, which ->
+                getString(R.string.dev_backup_selftest),
+                // Testmodus for feltkalibrering (issue #17). Tilstanden staar i
+                // menyteksten: en bryter som ikke viser hva den staar paa, er
+                // ikke til hjelp paa en skytebane.
+                getString(R.string.dev_test_mode) + ": " +
+                    (if (store.testMode) "på" else "av"),
+                getString(R.string.dev_tune),
+                getString(R.string.dev_probelog_share) + " (" +
+                    ProbeLog.summary(this) + ")",
+                getString(R.string.dev_probelog_delete))) { _, which ->
                 when (which) {
                     0 -> DevTools.generateSeries(this)
                     1 -> DevTools.dummyScan(this)
@@ -464,6 +473,24 @@ class AvansertActivity : AppCompatActivity() {
                             .setMessage(r)
                             .setPositiveButton(R.string.ok, null).show() }
                     }
+                    6 -> {
+                        store.testMode = !store.testMode
+                        Ui.toast(this, getString(R.string.dev_test_mode) + ": " +
+                            (if (store.testMode) "på" else "av"))
+                    }
+                    7 -> DevTools.tuningDialog(this)
+                    8 -> ProbeLog.share(this)
+                    9 -> Ui.warningDialog(this)
+                        .setMessage(R.string.dev_probelog_delete)
+                        // «Slett alle», ikke `profile_delete` («Slett alle
+                        // data») — den knappen tilhoerer wipeAll(), og to
+                        // destruktive valg skal ikke ha samme knappetekst.
+                        .setPositiveButton(R.string.delete_all) { _, _ ->
+                            Ui.toast(this, getString(R.string.probelog_deleted,
+                                ProbeLog.deleteAll(this)))
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
                 }
             }
             .setNegativeButton(R.string.cancel, null)

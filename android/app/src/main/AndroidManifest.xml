@@ -108,6 +108,20 @@
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
                    android:value="bestefar_varsler" />
 
+        <!-- Deling av probe-loggen fra telefonen (v0.37, issue #17). Eieren har
+             ikke PC paa banen, saa CSV-en maa kunne sendes derfra.
+             exported=false + grantUriPermissions: mottakeren faar tilgang til
+             den ENE fila som ble delt, ikke til katalogen. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="ocr" />

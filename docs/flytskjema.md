@@ -90,8 +90,19 @@ en timeout, er tersklene for strenge (ÅP-K1); feiler den, er det en ordinær
 feilet analyse. Donasjonen bærer `capture_trigger` i sidecaren for å skille
 dem. **Serveren tar imot feltet fra 2026-08-22** (issue #11 lukket, B-53):
 `capture_trigger` ∈ {`auto`, `timeout`} som eget multipart-felt ved siden av
-`tag`. **Klienten sender det ikke ennå**, så inntil den gjør det står feltet
-tomt på alle rader — og tomt betyr «ikke oppgitt», ikke `auto`.
+`tag`. **Klienten sender det fra v0.35**, men utelater det når køfila mangler
+det: køen kan inneholde filer fra v0.29–v0.34, der klienten skrev feltet i
+sidecaren uten å sende det. De radene skal forbli ubesvarte — tomt betyr «ikke
+oppgitt», ikke `auto`.
+
+**Probeverdiene er avlesbare i felt fra v0.37** (issue #16 + #17), bak
+testmodus i Utvikler-menyen: ett merke per gate med måltall, terskel og
+verdikt, og én CSV-rad per frame med samtlige probefelter. Tersklene i
+`BfAutoCaptureParams` kan samtidig endres i appen uten nytt bygg. Ingenting av
+det rører tilstandsmaskinen — klienten sender tersklene inn i
+`bf_autocapture_create`, som alltid har tatt imot dem. Hensikten er
+ÅP-K1-kalibreringen: uten måltallene er «hvilken gate stoppet?» ikke mulig å
+svare på i felt.
 
 ### 1b. Analyse — `core/src/analyze.cpp`
 

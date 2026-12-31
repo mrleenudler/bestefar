@@ -482,6 +482,36 @@ class Store private constructor(ctx: Context) {
         get() = prefs.getString("apiBaseUrl", "") ?: ""
         set(v) { prefs.edit().putString("apiBaseUrl", v).apply() }
 
+    // ---------- Testmodus for feltkalibrering (issue #17, AAP-K1) ----------
+
+    /**
+     * Testmodus paa capture-skjermen: gate-merker live + én CSV-rad per frame.
+     *
+     * **AV som standard.** Merkene ligger over kamerabildet og loggen skriver
+     * til disk per frame; begge deler hoerer til en kalibreringsrunde, ikke til
+     * vanlig bruk. `debugText` var nettopp et kalibreringsverktoey som ble
+     * staaende paa i produksjon (v0.29) — derfor en bryter, og derfor av.
+     *
+     * Den ligger bak [DevTools.ENABLED], ikke bak debug-byggtypen: appen finnes
+     * bare som ett signert release-bygg, saa en `BuildConfig.DEBUG`-gate ville
+     * gjort funksjonen utilgjengelig paa den eneste telefonen den trengs paa.
+     */
+    var testMode: Boolean
+        get() = prefs.getBoolean("testMode", false)
+        set(v) { prefs.edit().putBoolean("testMode", v).apply() }
+
+    /**
+     * Overstyrte auto-capture-terskler som JSON, tom = kjernens defaults.
+     * Formatet og hvorfor bare avvik lagres staar i [Tuning].
+     */
+    var acParamsOverride: String
+        get() = prefs.getString(Tuning.PREF_KEY, "") ?: ""
+        set(v) {
+            val e = prefs.edit()
+            if (v.isEmpty()) e.remove(Tuning.PREF_KEY) else e.putString(Tuning.PREF_KEY, v)
+            e.apply()
+        }
+
     // ---------- Serier ----------
 
     /**
@@ -668,7 +698,14 @@ class Store private constructor(ctx: Context) {
         // gjenopprettes på en telefon som er logget inn som noen andre, og da
         // skal ikke «Logget inn som» hentes fra kopien. Begge fylles uansett
         // på nytt ved hver innlogging og hver fornyelse.
-        "accountEmail", "accountProvider")
+        "accountEmail", "accountProvider",
+        // Kalibreringen hører til telefonen den ble målt på (issue #17).
+        // Tersklene styrer NÅR auto-capture utløser; kom de med en
+        // gjenoppretting, ville en annen telefon fått endret capture-oppførsel
+        // uten at noe sa fra — og symptomet ville vært at scan «sluttet å
+        // virke», ikke at en innstilling var byttet. Testmodus av samme grunn:
+        // loggingen skal slås på der den brukes.
+        "testMode", Tuning.PREF_KEY)
 
     @Synchronized
     fun exportPrefs(): JSONObject = JSONObject().apply {

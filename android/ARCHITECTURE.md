@@ -197,3 +197,28 @@ rediger `core/` (rot-`CLAUDE.md` §2.1).
 Kotlin-datastrukturene i `BestefarCore.kt` speiler C-structene. Kontrakten selv —
 statuskoder, `BfResult`-feltene, `BF_MAX_HITS` — er dokumentert i
 `core/ARCHITECTURE.md`, «CV-kontrakt».
+
+### Flat-array-protokollen utvides bakfra (v0.37)
+
+Begge veier over broen er flate `double[]`. **Nye felter legges bakerst**, aldri
+inn i midten: probe-arrayen gikk fra 15 til 18 verdier da kjerne 1.1.0 la til
+`ring_evidence`, `content_ok` og `edge_cut` (issue #16), og indeksene 0–14 er
+uendret. Det gjør at de to halvdelene kan være usynkroniserte i én retning uten
+å lyve — en gammel leser ser bare ikke de nye feltene — mens en innskyving på
+midten ville gitt stille feil-tolkede tall.
+
+### Tersklene eies av kjernen, også når klienten overstyrer dem (v0.37)
+
+`bf_autocapture_create` tar imot `BfAutoCaptureParams`; fram til v0.36 sendte
+klienten `nullptr` og fikk kjernens defaults. Fra v0.37 kan de tretten tersklene
+justeres i appen (`Tuning`, issue #17) — men **defaultverdiene leses fra kjernen**
+via `bf_autocapture_default_params`, ikke fra en kopi i Kotlin.
+
+Det er med vilje: tersklene er ukalibrerte startverdier som kjernen
+rekalibrerer (`min_screen_width_frac` gikk 0,90 → 0,55 i 1.1.0), og en Kotlin-kopi
+ville drevet fra dem stille. Derfor lagrer `Tuning` også **bare avvik** — et felt
+ingen har rørt følger kjernen ved neste versjon.
+
+Den nye `BfAutoCaptureParams` fylles fra `bf_autocapture_default_params` *før*
+klientens verdier legges over, så en parameter kjernen legger til og klienten
+ennå ikke kjenner, arver sin default i stedet for å stå uinitialisert.

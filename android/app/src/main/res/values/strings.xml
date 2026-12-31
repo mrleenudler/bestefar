@@ -732,4 +732,62 @@
          Tittel og brødtekst kommer fra serveren; denne brukes bare hvis en
          melding mangler tittel, slik at vinduet aldri står uten overskrift. -->
     <string name="msg_title_fallback">Beskjed</string>
+
+    <!-- ===== Testmodus for feltkalibrering (v0.37, issue #16/#17, ÅP-K1) =====
+         Gate-merkene er korte med vilje: de ligger i en smal kolonne over
+         kamerabildet, i monospace, ved siden av måltall og terskel. Navnene
+         følger feltene i bestefar_ffi.h slik at merket og CSV-kolonnen kan
+         leses mot hverandre uten en oversettelsesnøkkel. -->
+    <string name="gate_roi">skjermblob</string>
+    <string name="gate_sharpness">skarphet</string>
+    <string name="gate_clip_lo">lys lav</string>
+    <string name="gate_clip_hi">lys høy</string>
+    <string name="gate_coverage">dekning</string>
+    <string name="gate_edge_cut">kutt</string>
+    <string name="gate_screen">skjermbredde</string>
+    <string name="gate_bull">bullbredde</string>
+    <string name="gate_glare">gjenskinn</string>
+    <string name="gate_content">ringbevis</string>
+    <string name="gate_quality">kvalitet</string>
+    <string name="gate_stable">stabil</string>
+    <string name="gate_capture">KNIPS</string>
+    <!-- Porten er slått av (terskel 0): da er «0 ≥ 0 OK» misvisende. -->
+    <string name="gate_off">av</string>
+    <string name="gate_rows">logg: %1$d rader</string>
+
+    <string name="dev_test_mode">Testmodus (gate-merker + probe-logg)</string>
+    <string name="dev_tune">Auto-capture-terskler</string>
+    <string name="dev_probelog_share">Del probe-logg</string>
+    <string name="dev_probelog_delete">Slett probe-logger</string>
+
+    <string name="probelog_share">Del probe-logg</string>
+    <string name="probelog_none">Ingen probe-logger ennå. Slå på testmodus og kjør en scan.</string>
+    <string name="probelog_empty">ingen filer</string>
+    <string name="probelog_failed">Probe-loggen kunne ikke åpnes — scan virker som vanlig</string>
+    <string name="probelog_subject">Bestefar probe-logg (app %1$s, kjerne %2$s)</string>
+    <string name="probelog_deleted">Slettet %1$d filer</string>
+    <plurals name="probelog_files">
+        <item quantity="one">%1$d fil, %2$d kB</item>
+        <item quantity="other">%1$d filer, %2$d kB</item>
+    </plurals>
+
+    <!-- Tersklene i auto-capture. Identifikatoren (min_sharpness osv.) vises
+         over hver av dem; dette er den korte forklaringen under. -->
+    <string name="tune_title">Auto-capture-terskler</string>
+    <string name="tune_hint">Verdiene er kjernens ukalibrerte startverdier (ÅP-K1). Tomt felt = kjernens verdi. Endringer gjelder neste gang Scan åpnes.</string>
+    <string name="tune_reset">Nullstill alle</string>
+    <string name="tune_saved">%1$d terskler avviker fra kjernens</string>
+    <string name="tune_stability_frames">Antall frames skiva må stå i ro</string>
+    <string name="tune_stability_move">Tillatt bevegelse, andel av diagonalen</string>
+    <string name="tune_sharpness">Minste skarphet (Laplacian-varians)</string>
+    <string name="tune_clip_lo">Største andel undereksponerte piksler</string>
+    <string name="tune_clip_hi">Største andel utbrente piksler</string>
+    <string name="tune_coverage">Minste andel av ROI innenfor rammen</string>
+    <string name="tune_screen_width">Minste skjermbredde, andel av bildet</string>
+    <string name="tune_bull_width">Minste bullbredde, andel av bildet</string>
+    <string name="tune_glare">Største gjenskinnsflekk, andel av skjermen</string>
+    <string name="tune_margin">Rammemargin, andel av bildet</string>
+    <string name="tune_probe_side">Lengste side proben regner på (piksler)</string>
+    <string name="tune_ring_evidence">Minste antall ringbevis. 0 = porten av</string>
+    <string name="tune_block_edge_cut">Blokkér når målområdet er kuttet (1/0)</string>
 </resources>

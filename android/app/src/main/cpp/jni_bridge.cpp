@@ -8,6 +8,30 @@
 
 namespace {
 
+// Parameter-protokoll (holdes i synk med BestefarCore.Params):
+// [0]=stability_frames [1]=stability_max_move_frac [2]=min_sharpness
+// [3]=max_clip_lo_frac [4]=max_clip_hi_frac [5]=min_coverage
+// [6]=min_screen_width_frac [7]=min_bull_width_frac [8]=max_glare_frac
+// [9]=frame_margin_frac [10]=probe_max_side [11]=min_ring_evidence
+// [12]=block_edge_cut
+constexpr jsize kParamCount = 13;
+
+void params_from_array(const jdouble* v, BfAutoCaptureParams* p) {
+    p->stability_frames = static_cast<int32_t>(v[0]);
+    p->stability_max_move_frac = v[1];
+    p->min_sharpness = v[2];
+    p->max_clip_lo_frac = v[3];
+    p->max_clip_hi_frac = v[4];
+    p->min_coverage = v[5];
+    p->min_screen_width_frac = v[6];
+    p->min_bull_width_frac = v[7];
+    p->max_glare_frac = v[8];
+    p->frame_margin_frac = v[9];
+    p->probe_max_side = static_cast<int32_t>(v[10]);
+    p->min_ring_evidence = v[11];
+    p->block_edge_cut = static_cast<int32_t>(v[12]);
+}
+
 // Resultat-serialisering (holdes i synk med BestefarCore.kt):
 // [0]=status [1]=n_hits [2]=sum_decimal [3]=sum_integer [4]=confidence
 // [5]=n_rings [6]=timestamp_ms, deretter per treff 7 verdier:
@@ -58,9 +82,39 @@ Java_no_bestefar_app_BestefarCore_nativeVersion(JNIEnv* env, jobject) {
     return env->NewStringUTF(bf_version());
 }
 
+// create(params) -> handle. params == null gir kjernens egne defaults; ellers
+// kParamCount verdier i rekkefoelgen over. En for kort array ignoreres (defaults)
+// framfor aa lese utenfor bufferet.
 JNIEXPORT jlong JNICALL
-Java_no_bestefar_app_BestefarCore_nativeAutoCaptureCreate(JNIEnv*, jobject) {
-    return reinterpret_cast<jlong>(bf_autocapture_create(nullptr));
+Java_no_bestefar_app_BestefarCore_nativeAutoCaptureCreate(JNIEnv* env, jobject,
+                                                          jdoubleArray params) {
+    if (params == nullptr || env->GetArrayLength(params) < kParamCount)
+        return reinterpret_cast<jlong>(bf_autocapture_create(nullptr));
+    BfAutoCaptureParams p;
+    // Start fra kjernens defaults: en framtidig ny parameter som klienten
+    // ikke kjenner, skal arve sin default - ikke staa uinitialisert.
+    bf_autocapture_default_params(&p);
+    jdouble* v = env->GetDoubleArrayElements(params, nullptr);
+    params_from_array(v, &p);
+    env->ReleaseDoubleArrayElements(params, v, JNI_ABORT);
+    return reinterpret_cast<jlong>(bf_autocapture_create(&p));
+}
+
+// Kjernens egne defaultverdier, slik at klienten kan vise «120 >= 40» uten aa
+// duplisere tersklene (de er UKALIBRERTE og endres i kjernen, AAP-K1).
+JNIEXPORT jdoubleArray JNICALL
+Java_no_bestefar_app_BestefarCore_nativeAutoCaptureDefaults(JNIEnv* env, jobject) {
+    BfAutoCaptureParams p;
+    bf_autocapture_default_params(&p);
+    const jdouble v[kParamCount] = {
+        static_cast<jdouble>(p.stability_frames), p.stability_max_move_frac,
+        p.min_sharpness, p.max_clip_lo_frac, p.max_clip_hi_frac, p.min_coverage,
+        p.min_screen_width_frac, p.min_bull_width_frac, p.max_glare_frac,
+        p.frame_margin_frac, static_cast<jdouble>(p.probe_max_side),
+        p.min_ring_evidence, static_cast<jdouble>(p.block_edge_cut)};
+    jdoubleArray out = env->NewDoubleArray(kParamCount);
+    env->SetDoubleArrayRegion(out, 0, kParamCount, v);
+    return out;
 }
 
 JNIEXPORT void JNICALL
@@ -68,10 +122,15 @@ Java_no_bestefar_app_BestefarCore_nativeAutoCaptureDestroy(JNIEnv*, jobject, jlo
     bf_autocapture_destroy(reinterpret_cast<BfAutoCapture*>(handle));
 }
 
-// feed(handle, yPlane, w, h, stride) -> double[15]:
+// feed(handle, yPlane, w, h, stride) -> double[18]:
 // [roi_found, sharpness, clip_lo, clip_hi, coverage, stable, quality_ok,
 //  should_capture, quad_x0, quad_y0, screen_width_frac, size_ok,
-//  bull_width_frac, glare_frac, glare_ok]  (holdes i synk med BestefarCore.kt)
+//  bull_width_frac, glare_frac, glare_ok, ring_evidence, content_ok, edge_cut]
+// (holdes i synk med BestefarCore.kt)
+//
+// De tre siste kom med kjerne 1.1.0 (issue #16) og staar BAKERST med vilje:
+// indeksene 0-14 er uendret, saa en eldre leser av protokollen er fortsatt
+// korrekt - den ser bare ikke de nye feltene.
 JNIEXPORT jdoubleArray JNICALL
 Java_no_bestefar_app_BestefarCore_nativeAutoCaptureFeed(JNIEnv* env, jobject,
                                                         jlong handle, jbyteArray yPlane,
@@ -82,16 +141,18 @@ Java_no_bestefar_app_BestefarCore_nativeAutoCaptureFeed(JNIEnv* env, jobject,
     bf_autocapture_feed(reinterpret_cast<BfAutoCapture*>(handle), &img, &probe);
     env->ReleaseByteArrayElements(yPlane, buf, JNI_ABORT);
 
-    const jdouble v[15] = {
+    const jdouble v[18] = {
         static_cast<jdouble>(probe.roi_found), probe.sharpness,
         probe.clip_lo_frac, probe.clip_hi_frac, probe.coverage,
         static_cast<jdouble>(probe.stable), static_cast<jdouble>(probe.quality_ok),
         static_cast<jdouble>(probe.should_capture), probe.quad[0], probe.quad[1],
         probe.screen_width_frac, static_cast<jdouble>(probe.size_ok),
         probe.bull_width_frac, probe.glare_frac,
-        static_cast<jdouble>(probe.glare_ok)};
-    jdoubleArray out = env->NewDoubleArray(15);
-    env->SetDoubleArrayRegion(out, 0, 15, v);
+        static_cast<jdouble>(probe.glare_ok), probe.ring_evidence,
+        static_cast<jdouble>(probe.content_ok),
+        static_cast<jdouble>(probe.edge_cut)};
+    jdoubleArray out = env->NewDoubleArray(18);
+    env->SetDoubleArrayRegion(out, 0, 18, v);
     return out;
 }
 

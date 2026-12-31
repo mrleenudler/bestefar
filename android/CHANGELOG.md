@@ -34,6 +34,118 @@ nåtilstanden.
 
 ---
 
+## v0.37 — gatene er synlige, og tersklene kan endres på banen (issue #16 + #17)
+
+Bestilt foran en banerunde mot ekte Kongsberg-skjermer. Begge issuene handler om
+det samme: ÅP-K1-kalibreringen trenger **målte** verdier fra bane, og en falsk
+negativ i felt må kunne spores til riktig gate.
+
+### Kjerne 1.1.0s tre nye probe-felter krysser broen (#16)
+
+`ring_evidence`, `content_ok` og `edge_cut` legges bakerst i probe-arrayen, som
+går fra 15 til 18 verdier. Indeksene 0–14 er urørt — se
+`android/ARCHITECTURE.md`, «Flat-array-protokollen utvides bakfra».
+
+De logges nå også i logcat-linja per frame, uavhengig av testmodus.
+
+### Testmodus: gate-merker live + CSV-rad per frame (#17)
+
+Slås på i Utvikler-menyen, **av som standard**, og leses én gang når Scan åpnes
+— modus skal ikke kunne endre seg midt i en scan.
+
+**Tretten merker**, ett per gate, med måltall, terskel og verdikt ved siden av
+hverandre («skarphet 120 >= 40»). Uten tallet svarer merket bare «nei», og det
+er avstanden til terskelen som skiller «så vidt utenfor» fra «aldri i nærheten».
+
+Tre ting merkene gjør for å ikke lyve:
+
+- **Uten skjermblob er ingenting målt.** `bf_autocapture_feed` returnerer tidlig
+  når blobben mangler og lar resten stå på null. Merkene står da grå med «-».
+  Et rødt «skarphet 0» ville pekt på fokus når årsaken er at skjermen ikke ble
+  funnet i det hele tatt.
+- **`edge_cut` har motsatt fortegn** av de andre feltene: `true` er det dårlige
+  utfallet. Merket går grønt når porten slipper gjennom.
+- **En avslått port merkes «av», ikke «OK».** `min_ring_evidence = 0` gjør
+  innholdsporten til en gate som alltid passerer, og «ring 0 >= 0 OK» ville sett
+  ut som en kontroll som ble utført.
+
+`quality_ok` vises som eget merke selv om de seks del-gatene under den vises hver
+for seg. Kjernen leverer ikke egne verdikter for skarphet, de to
+eksponeringsgrensene og dekning, så de regnes i klienten mot **de samme
+tersklene kjernen fikk** — og da er kjernens egen samledom det som gjør et avvik
+synlig i stedet for skjult.
+
+**CSV-en er det som faktisk kutter feltkostnaden.** Én rad per frame med samtlige
+måleverdier, og tersklene som gjaldt i filhodet. Én økt på banen gir dermed
+materiale til å evaluere *enhver* terskelkombinasjon offline, i stedet for å
+skyte om igjen per innstilling. Verdiktkolonnene er kjernens dommer med de
+tersklene; en replay regner sine egne fra måleverdiene.
+
+Loggen inneholder måletall — ingen piksler, ingen posisjon, ingenting om
+brukeren.
+
+### Tersklene kan justeres uten nytt bygg
+
+Alle tretten i `BfAutoCaptureParams`. Eieren har ikke PC på banen, og uten dette
+ville hver kombinasjon krevd et nytt bygg.
+
+**Tomt felt = kjernens verdi, ikke 0.** Defaultverdien står som *hint*, ikke som
+tekst i feltet: en forhåndsutfylt verdi ville blitt lagret som en overstyring lik
+defaulten, og feltet ville sluttet å følge kjernen uten at noen hadde endret noe.
+Bare avvik lagres, av samme grunn.
+
+Et ugyldig eller halvskrevet tall faller tilbake på kjernens verdi. Alternativet
+— å lese det som 0 — ville slått av en port i stillhet.
+
+### Loggen deles fra telefonen
+
+`FileProvider` med én sti: `probelog/`. Katalogen over inneholder også
+`captures/` med JSON-sidecarene, og en bredere sti ville gjort dem delbare med.
+
+Deler **alle** loggene, ikke den nyeste: en økt gir én fil per scan-skjerm, og
+ingen skal stå på banen og gjette hvilken som var runden som betydde noe.
+
+### Bak DevTools, ikke bak `BuildConfig.DEBUG`
+
+Appen finnes bare som ett signert release-bygg som skal oppdateres rent over
+tidligere installasjoner. En debug-gate ville gjort hele funksjonen utilgjengelig
+på den ene telefonen den trengs på.
+
+Dette er samme verktøy som `debugText`, fjernet i v0.29 fordi det sto på i
+produksjon. **Feilen var mangelen på bryter, ikke verktøyet** — derfor en navngitt
+bryter, og derfor av som standard.
+
+### Tersklene og testmodus er unntatt sikkerhetskopien
+
+En kalibrering hører til telefonen den ble målt på. Kom tersklene med en
+gjenoppretting, ville en annen telefon fått endret capture-oppførsel uten at noe
+sa fra — og symptomet ville vært «scan virker ikke», ikke «en innstilling ble
+byttet».
+
+### Verifisert på bane 2026-12-29
+
+Kjørt på Samsung SM-S921B med kjerne 1.1.0, mot ekte
+Kongsberg-skjermer. Tre av de fire tingene som kunne feilet stille, er sett:
+
+- **Merkene tegnes og skifter farge.** Alle tretten ble lest live på banen.
+- **CSV-en får rader.** 32 logger, 5132 rader, og de bærer det de skulle:
+  en replay-modell reproduserer kjernens egen `should_capture` på **5132 av
+  5132 rader**. Materialet bak ÅP-K1, K6, K7 og K8 kommer herfra.
+- **Delingen virker** — loggene kom av telefonen den veien.
+
+**Terskeloverstyringen er fortsatt uprøvd på enhet.** Alle 32 øktene kjørte
+defaultverdiene, så at et endret tall faktisk når kjernen og ikke bare vises i
+merkene, er ikke vist. Det er den ene av de fire som står igjen.
+
+To ting runden avdekket, begge meldt videre og ingen av dem klientfeil: den
+falske positiven ÅP-K1 har etterlyst siden 2026-08-21 (gatingen utløste på en
+kurvstol med pledd, `ring_evidence` 4,0 mot terskel 2), og at tidsgrensen fra
+v0.29 skrev en sum på en tom skive i stillhet — 6 treff, 52 poeng, mens
+apparatet viste SUM 0. Tall og bilder i `Felttest\2026-12-29\RAPPORT.md`
+(utenfor repoet, `Felttest\` er gitignorert).
+
+---
+
 ## v0.36 — invitasjonslenken når appen (issue #15)
 
 To ting manglet, og begge måtte til. Manifestet erklærte ikke domenet, så lenken

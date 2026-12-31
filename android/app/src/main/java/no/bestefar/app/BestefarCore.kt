@@ -65,7 +65,61 @@ object BestefarCore {
         val bullWidthFrac: Double,
         val glareFrac: Double,
         val glareOk: Boolean,
+        /** Antall konsentriske ring-avvik rundt bullen (kjerne 1.1.0). */
+        val ringEvidence: Double,
+        /** Innholdsporten: [ringEvidence] >= `min_ring_evidence` (kjerne 1.1.0). */
+        val contentOk: Boolean,
+        /**
+         * Maalomraadet (1-ringen = 3,5 x bull-radius) gaar utenfor framen.
+         *
+         * MERK FORTEGNET: dette er den ENE verdien i proben der `true` er det
+         * daarlige utfallet. Den inngaar i [qualityOk] som `!edge_cut`, og en
+         * badge som gaar groenn paa `edge_cut == true` ville pekt paa feil gate
+         * naar en capture uteblir.
+         */
+        val edgeCut: Boolean,
     )
+
+    /**
+     * Tersklene i auto-capture. Alle er UKALIBRERTE startverdier eid av
+     * kjernen (`bestefar_ffi.h`, AAP-K1) — verdiene hentes derfor med
+     * [defaultParams] framfor aa skrives av her. En kopi i Kotlin ville drevet
+     * fra kjernens egne defaults stille, og da ville badge-teksten «120 >= 40»
+     * vist en terskel som ikke er den som gjelder.
+     *
+     * Feltrekkefoelgen i [toArray] er protokollen mot `jni_bridge.cpp` — hold
+     * de to i synk.
+     */
+    data class Params(
+        val stabilityFrames: Double,
+        val stabilityMaxMoveFrac: Double,
+        val minSharpness: Double,
+        val maxClipLoFrac: Double,
+        val maxClipHiFrac: Double,
+        val minCoverage: Double,
+        val minScreenWidthFrac: Double,
+        val minBullWidthFrac: Double,
+        val maxGlareFrac: Double,
+        val frameMarginFrac: Double,
+        val probeMaxSide: Double,
+        val minRingEvidence: Double,
+        val blockEdgeCut: Double,
+    ) {
+        fun toArray(): DoubleArray = doubleArrayOf(
+            stabilityFrames, stabilityMaxMoveFrac, minSharpness, maxClipLoFrac,
+            maxClipHiFrac, minCoverage, minScreenWidthFrac, minBullWidthFrac,
+            maxGlareFrac, frameMarginFrac, probeMaxSide, minRingEvidence,
+            blockEdgeCut)
+
+        companion object {
+            fun fromArray(v: DoubleArray) = Params(
+                v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
+                v[10], v[11], v[12])
+        }
+    }
+
+    /** Kjernens egne defaultverdier. */
+    fun defaultParams(): Params = Params.fromArray(nativeAutoCaptureDefaults())
 
     fun analyze(data: ByteArray, width: Int, height: Int, stride: Int,
                 format: Int, timestampMs: Long): AnalyzeResult {
@@ -92,8 +146,8 @@ object BestefarCore {
      * naar activityen destrueres (tilbake-knapp under scan) — foer krasjet
      * det med IllegalStateException / use-after-free.
      */
-    class AutoCapture : AutoCloseable {
-        private var handle: Long = nativeAutoCaptureCreate()
+    class AutoCapture(params: Params? = null) : AutoCloseable {
+        private var handle: Long = nativeAutoCaptureCreate(params?.toArray())
 
         @Synchronized
         fun feed(yPlane: ByteArray, width: Int, height: Int, stride: Int): FrameProbe? {
@@ -113,6 +167,9 @@ object BestefarCore {
                 bullWidthFrac = v[12],
                 glareFrac = v[13],
                 glareOk = v[14] > 0.5,
+                ringEvidence = v[15],
+                contentOk = v[16] > 0.5,
+                edgeCut = v[17] > 0.5,
             )
         }
 
@@ -128,7 +185,8 @@ object BestefarCore {
     @JvmStatic private external fun nativeAnalyze(
         data: ByteArray, w: Int, h: Int, stride: Int, format: Int, tsMs: Long): DoubleArray
     @JvmStatic private external fun nativeVersion(): String
-    @JvmStatic private external fun nativeAutoCaptureCreate(): Long
+    @JvmStatic private external fun nativeAutoCaptureDefaults(): DoubleArray
+    @JvmStatic private external fun nativeAutoCaptureCreate(params: DoubleArray?): Long
     @JvmStatic private external fun nativeAutoCaptureDestroy(handle: Long)
     @JvmStatic private external fun nativeAutoCaptureFeed(
         handle: Long, yPlane: ByteArray, w: Int, h: Int, stride: Int): DoubleArray

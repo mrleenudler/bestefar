@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hva appen kan dele ut via FileProvider (v0.37, issue #17).
+
+  KUN probe-loggen. Katalogen over (`getExternalFilesDir(null)`) inneholder
+  ogsaa `captures/` med JSON-sidecarene, og en bredere sti ville gjort dem
+  delbare med. Det er ikke noe vi trenger, og en delingsflate skal ikke vaere
+  videre enn den ene filen den ble laget for.
+-->
+<paths>
+    <external-files-path name="probelog" path="probelog/" />
+</paths>

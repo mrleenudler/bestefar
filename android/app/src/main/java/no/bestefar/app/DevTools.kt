@@ -98,6 +98,69 @@ object DevTools {
         Ui.toast(activity, R.string.dev_friend_added)
     }
 
+    /**
+     * Juster auto-capture-tersklene i appen (issue #17, AAP-K1).
+     *
+     * **Hvorfor dette er et utviklerverktoey og ikke en innstilling:** det er
+     * ikke et valg en bruker skal ta. Tersklene avgjoer om Scan i det hele tatt
+     * utloeser, og en feilsatt verdi gir et symptom («scan virker ikke») som
+     * ikke peker paa aarsaken. Det hoerer hjemme bak Utvikler-menyen, der det
+     * krever at man vet hva man gjoer.
+     *
+     * **Tomt felt = kjernens verdi**, ikke 0. Det er forskjellen som lar en
+     * rekalibrering i kjernen slaa gjennom paa felter ingen har roert, og
+     * hint-teksten i hvert felt viser hva den verdien er akkurat naa.
+     */
+    fun tuningDialog(activity: Activity) {
+        val def = Tuning.defaults().toArray()
+        val over = Tuning.overrides(activity)
+        val root = Ui.col(activity, 8)
+        val fields = Tuning.KEYS.mapIndexed { i, key ->
+            root.addView(android.widget.TextView(activity).apply {
+                text = key
+                textSize = 13f
+                typeface = android.graphics.Typeface.MONOSPACE
+                setPadding(0, Ui.dp(activity, 10), 0, 0)
+            })
+            root.addView(Ui.hint(activity, activity.getString(Tuning.LABELS[i])))
+            android.widget.EditText(activity).apply {
+                // Default-verdien staar som HINT, ikke som tekst: et felt med
+                // tallet i seg ville blitt lagret som en overstyring lik
+                // defaulten saa snart dialogen ble lagret, og da ville feltet
+                // sluttet aa foelge kjernen uten at noen hadde endret noe.
+                hint = Tuning.format(i, def[i])
+                over[key]?.let { setText(Tuning.format(i, it)) }
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                root.addView(this)
+            }
+        }
+        androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle(R.string.tune_title)
+            .setView(androidx.core.widget.NestedScrollView(activity).apply {
+                addView(Ui.col(activity, 16).apply {
+                    addView(Ui.hint(activity, activity.getString(R.string.tune_hint)))
+                    addView(root)
+                })
+            })
+            .setPositiveButton(activity.getString(R.string.save)) { _, _ ->
+                val values = DoubleArray(Tuning.KEYS.size) { i ->
+                    val raw = fields[i].text.toString().trim().replace(',', '.')
+                    // Ugyldig eller tomt -> kjernens verdi. Et halvskrevet tall
+                    // skal ikke kunne bli 0 og slaa av en port i stillhet.
+                    raw.toDoubleOrNull() ?: def[i]
+                }
+                val n = Tuning.save(activity, values)
+                Ui.toast(activity, activity.getString(R.string.tune_saved, n))
+            }
+            .setNeutralButton(R.string.tune_reset) { _, _ ->
+                Tuning.reset(activity)
+                Ui.toast(activity, activity.getString(R.string.tune_saved, 0))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     fun dummyScan(activity: Activity) {
         val n = 10   // 10 skudd, som en normal serie (musingsUI runde 7)
         val decimals = DoubleArray(n)

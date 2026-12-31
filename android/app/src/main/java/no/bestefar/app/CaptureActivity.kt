@@ -65,12 +65,26 @@ class CaptureActivity : AppCompatActivity() {
     }
 
     private val analysisExecutor = Executors.newSingleThreadExecutor()
-    private val autoCapture = BestefarCore.AutoCapture()
+    /**
+     * Opprettes i [onCreate], ikke som feltinitialisator: tilstandsmaskinen
+     * skal ha tersklene fra [Tuning], og de leses fra et Context som ikke
+     * finnes enda naar felter initialiseres.
+     */
+    private lateinit var autoCapture: BestefarCore.AutoCapture
     private val capturing = AtomicBoolean(false)
     private var imageCapture: ImageCapture? = null
     private lateinit var statusText: TextView
     private lateinit var scanFrame: ScanFrameView
     private var loggedFormat = false
+
+    // ---- Testmodus (issue #17): gate-merker live + CSV-logg per frame ----
+
+    /** Leses én gang i [onCreate]: modus skal ikke kunne endre seg midt i en scan. */
+    private var testMode = false
+    /** Tersklene som faktisk gjelder — brukt baade av kjernen og av merkene. */
+    private lateinit var params: BestefarCore.Params
+    private var probeLog: ProbeLog? = null
+    private var gates: GateBadges? = null
 
     /** Tidsgrensen bor paa hovedtraaden; onFrame kjoerer paa analysetraaden. */
     private val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -115,6 +129,20 @@ class CaptureActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         scanFrame = findViewById(R.id.scanFrame)
         statusText.text = getString(R.string.status_compose)
+
+        // Tersklene foerst: BAADE kjernens tilstandsmaskin og merkene maa bruke
+        // de SAMME verdiene. Leste merkene sine egne, ville de kunne vise
+        // «skarp 120 >= 40 OK» mens kjernen gatet paa noe annet.
+        params = Tuning.effective(this)
+        autoCapture = BestefarCore.AutoCapture(params)
+        testMode = DevTools.ENABLED && Store.get(this).testMode
+        if (testMode) {
+            gates = GateBadges(this, findViewById(R.id.gatePanel), params)
+            findViewById<android.view.View>(R.id.gateScroll).visibility =
+                android.view.View.VISIBLE
+            probeLog = ProbeLog.open(this, params)
+            if (probeLog == null) Ui.toast(this, R.string.probelog_failed)
+        }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED) {
@@ -179,14 +207,27 @@ class CaptureActivity : AppCompatActivity() {
         // Y-planet ER graabildet - det er alt FrameProbe trenger
         val y = image.planes[0]
         val bytes = ByteArray(y.buffer.remaining()).also { y.buffer.get(it) }
-        val probe = autoCapture.feed(bytes, image.width, image.height, y.rowStride)
+        // Maalene leses FOER close(): en lukket ImageProxy kaster
+        // IllegalStateException paa width/height, og probe-loggen under
+        // trenger dem.
+        val frameW = image.width
+        val frameH = image.height
+        val probe = autoCapture.feed(bytes, frameW, frameH, y.rowStride)
         image.close()
         if (probe == null) return   // activity er under nedrigging
 
-        Log.d(TAG, "probe roi=%b skarp=%.0f klippLo=%.3f klippHi=%.3f dekning=%.2f str=%.2f stabil=%b kval=%b knips=%b"
+        Log.d(TAG, "probe roi=%b skarp=%.0f klippLo=%.3f klippHi=%.3f dekning=%.2f str=%.2f ring=%.0f kutt=%b stabil=%b kval=%b knips=%b"
             .format(probe.roiFound, probe.sharpness, probe.clipLoFrac, probe.clipHiFrac,
-                    probe.coverage, probe.screenWidthFrac, probe.stable, probe.qualityOk,
+                    probe.coverage, probe.screenWidthFrac, probe.ringEvidence,
+                    probe.edgeCut, probe.stable, probe.qualityOk,
                     probe.shouldCapture))
+
+        // Testmodus: raden skrives HER, paa analysetraaden, foer trigger-grenen
+        // under. Framen som utloeste capture skal med i loggen — det er den
+        // raden en replay skal kunne gjenkjenne, og den er den mest
+        // interessante av dem alle.
+        probeLog?.row(probe, frameW, frameH, System.currentTimeMillis())
+        gates?.let { g -> runOnUiThread { g.update(probe, probeLog?.rowCount() ?: 0L) } }
 
         // Capture-first (felttest skytebanen 2026-07): bildet tas STILLE i det
         // oeyeblikket kriteriene er oppfylt; deretter spilles brukervennlig UI
@@ -435,7 +476,13 @@ class CaptureActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         timeoutHandler.removeCallbacks(timeoutRunnable)
-        autoCapture.close()
+        if (::autoCapture.isInitialized) autoCapture.close()
+        // En frame kan ligge i feed() naar brukeren trykker tilbake. Den faar
+        // null tilbake og skriver ingen rad; kommer den likevel hit, er
+        // ProbeLog.row() synkronisert og forkaster raden framfor aa skrive inn
+        // i en lukket writer.
+        probeLog?.close()
+        probeLog = null
         analysisExecutor.shutdown()
     }
 }

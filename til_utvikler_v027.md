@@ -608,3 +608,199 @@ To varige biefunn fra runden:
    (sideeffekt; Python gjør det ikke). Oppdaget da en «opprydding» felte
    C9. Frosset som bevisst avvik med kommentar i koden og oppføring under
    «Numerikk-avvik» i `core/ARCHITECTURE.md`.
+
+---
+
+# UI — v0.37: gatene er avlesbare på banen (issue #16 + #17)
+
+Begge issuene er med. #17 viste seg ikke å være omfattende når #16 først var
+gjort: de deler samme JNI-endring, så å dele dem i to versjoner ville betydd å
+røre broen to ganger uten å vinne noe.
+
+## 1. De tre nye probefeltene (#16)
+
+`ring_evidence`, `content_ok` og `edge_cut` ligger bakerst i probe-arrayen, som
+går fra 15 til 18 verdier. **Indeksene 0–14 er urørt** — nye felter legges
+bakerst, aldri inn på midten, for da ville en usynkronisert halvdel lest
+feil-tolkede tall i stedet for bare å mangle de nye.
+
+De er også med i logcat-linja per frame nå, uavhengig av testmodus.
+
+## 2. Testmodus (#17)
+
+Slås på i Utvikler-menyen, av som standard, leses én gang når Scan åpnes.
+
+**Tretten merker**, ett per gate, hver med måltall, terskel og verdikt
+(«skarphet 120 >= 40»). Det er avstanden til terskelen som skiller «så vidt
+utenfor» fra «aldri i nærheten», og uten tallet svarer merket bare «nei».
+
+Tre ting merkene gjør for å ikke lyve om hva som ble målt:
+
+- **Uten skjermblob er ingenting målt.** `bf_autocapture_feed` returnerer tidlig
+  og lar resten stå på null. Merkene er da grå med «-». Et rødt «skarphet 0»
+  ville pekt på fokus når årsaken er at skjermen ikke ble funnet.
+- **`edge_cut` har motsatt fortegn** av de andre: `true` er det dårlige
+  utfallet. Merket går grønt når porten slipper gjennom.
+- **En avslått port merkes «av».** `min_ring_evidence = 0` gjør innholdsporten
+  til en gate som alltid passerer, og «ring 0 >= 0 OK» ville sett ut som en
+  kontroll som faktisk ble utført.
+
+`quality_ok` vises som eget merke i tillegg til de seks del-gatene under den.
+Kjernen leverer ikke egne verdikter for skarphet, de to eksponeringsgrensene og
+dekning, så de regnes i klienten — mot *de samme tersklene kjernen fikk*. Da er
+kjernens samledom det som gjør et eventuelt avvik synlig i stedet for skjult.
+
+**CSV-en er den delen som kutter feltkostnaden.** Én rad per frame med samtlige
+måleverdier, og tersklene som gjaldt i filhodet. Én økt gir dermed materiale til
+å evaluere enhver terskelkombinasjon offline. Verdiktkolonnene er kjernens
+dommer med de tersklene; en replay regner sine egne fra måleverdiene.
+
+Loggen er måletall — ingen piksler, ingen posisjon, ingenting om brukeren.
+
+## 3. Tersklene kan endres uten nytt bygg
+
+Alle tretten i `BfAutoCaptureParams`. Du har ikke PC på banen, og uten dette
+ville hver kombinasjon krevd et nytt bygg.
+
+**Tomt felt = kjernens verdi, ikke 0.** Defaultverdien står som *hint*, ikke som
+tekst: et forhåndsutfylt felt ville blitt lagret som en overstyring lik
+defaulten, og da hadde feltet sluttet å følge kjernen uten at noen endret noe.
+Bare avvik lagres, av samme grunn — `min_screen_width_frac` gikk 0,90 → 0,55 i
+1.1.0, og den slags skal slå gjennom på felter ingen har rørt.
+
+Et ugyldig eller halvskrevet tall faller tilbake på kjernens verdi; å lese det
+som 0 ville slått av en port i stillhet.
+
+Defaultene leses fra kjernen (`bf_autocapture_default_params`), ikke fra en kopi
+i Kotlin. En kopi ville drevet fra kjernens egne verdier, og da ville badgen
+«120 >= 40» vist en terskel som ikke er den som gjelder.
+
+## 4. Deling fra telefonen
+
+`FileProvider` med én sti: `probelog/`. Katalogen over inneholder også
+`captures/` med sidecarene, og en bredere sti ville gjort dem delbare med.
+
+Deler **alle** loggene, ikke den nyeste: én fil per scan-skjerm, og du skal
+ikke stå på banen og gjette hvilken som var runden som betydde noe. Det ligger
+også et «Slett probe-logger» der, siden en time med logging er ~8 MB.
+
+## 5. Hvorfor DevTools og ikke `BuildConfig.DEBUG`
+
+Appen finnes bare som ett signert release-bygg. En debug-gate ville gjort hele
+funksjonen utilgjengelig på den ene telefonen den trengs på.
+
+Dette er samme verktøy som `debugText`, som ble fjernet i v0.29 fordi det sto på
+i produksjon. **Feilen var mangelen på bryter, ikke verktøyet.**
+
+Tersklene og testmodus er unntatt sikkerhetskopien: en kalibrering hører til
+telefonen den ble målt på, og kom tersklene med en gjenoppretting ville en annen
+telefon fått endret capture-oppførsel uten at noe sa fra — symptomet ville vært
+«scan virker ikke», ikke «en innstilling ble byttet».
+
+## Verifisert
+
+- `assembleDebug` og `assembleRelease` grønne (inkl. `lintVitalRelease`).
+- `libbestefar_jni.so` i APK-en inneholder `Java_…_nativeAutoCaptureDefaults` og
+  `Java_…_nativeAutoCaptureCreate` (llvm-nm mot den pakkede .so-en). JNI
+  resolver på navn ved første kall, så et manglende symbol ville vært en
+  `UnsatisfiedLinkError` i felt og ikke en byggfeil.
+- `FileProvider` står i den pakkede manifesten med autoritet
+  `no.bestefar.app.files` — samme streng som `ProbeLog.share` bygger.
+- APK-en er signert med samme sertifikat som v0.36
+  (SHA-256 `1e8a8c26…5615`), og `versionCode` 37 > 36. Den oppdaterer rent.
+
+## Ikke verifisert — dette må du teste
+
+**Ingenting er kjørt på telefon.** Ingen enhet var tilkoblet. Fire ting kan
+feile stille og bør sjekkes med vilje før du reiser på banen:
+
+1. At merkene faktisk tegnes og skifter farge (pek på en skive, så på veggen).
+2. At CSV-en får rader — «logg: N rader» nederst i merkekolonnen teller opp.
+   Står den på 0 mens merkene oppdateres, er det fila som ikke lot seg åpne.
+3. At delingen finner en mottaker som godtar `text/csv`. Gjør den ikke det,
+   ligger filene fortsatt i `Android/data/no.bestefar.app/files/probelog/`.
+4. At en endret terskel faktisk endrer oppførselen — sett `min_sharpness` til
+   9999 og se at KNIPS aldri går grønn. Det er den ene testen som beviser at
+   verdiene når kjernen og ikke bare vises i merkene.
+
+Issue #16 og #17 er **ikke lukket** — de lukkes med commiten etter at du har
+bekreftet på telefonen.
+
+---
+
+# BACKEND — CI grønn igjen på `main` (issue #18)
+
+Lukket i `20f6620`. Kjøring `52982917655`: alle tre jobbene ✓. Fullt svar ligger
+som kommentar på issuet; dette er kortversjonen.
+
+## Hva det var
+
+Din diagnose stemte, og den er nå bekreftet og ikke bare antatt: `backend\.venv`
+hadde fastapi 0.141.1, og drift-sjekken svarte «i takt med koden» **før**
+oppgraderingen. Etter at venv-en ble løftet til versjonene CI faktisk
+installerte (fastapi 0.170.8, pydantic 2.14.4, starlette 1.11.2) feilet samme
+sjekk lokalt, med nøyaktig ett avvik: `"format": "binary"` lagt til på
+`image`-feltet i multipart-skjemaet til `POST /v1/failed-analyses`.
+
+Feltet var allerede `type: string` med `contentMediaType:
+application/octet-stream`. OpenAPI 3.1 regner `format` som en merknad uten
+betydning for validering, og **opplastingen er uendret** — samme feltnavn, samme
+innhold på tråden. Klienten trenger ikke gjøre noe.
+
+## Det du ikke hadde bedt om, men som hørte med
+
+Drift-sjekken står **før** `pytest` i jobben. Da den feilet, rakk testene aldri
+å kjøre under de nye versjonene — og oppgraderingen tar også sqlalchemy
+2.0 → 2.1, pytest 8 → 9 og alembic 1.13 → 1.20. En ren regenerering kunne altså
+gjort kontrakt-steget grønt og etterlatt CI rød på neste steg, og da hadde du
+fått samme blokkering tilbake med en ny forklaring. Derfor kjørte jeg hele
+suiten lokalt før commit: 261 passed, 1 skipped på SQLite. Postgres-løpet er
+grønt i kjøringen.
+
+## Punkt 2 i issuet — øvre grenser
+
+Svaret er at noe må gjøres, og at retningen er **lockfil** framfor øvre grenser.
+Det er meldt som **ÅP-B15** og ikke satt i verk, med vilje: å endre
+avhengighetsstrategien i samme runde som en CI-fiks er å risikere den fiksen.
+
+Du fant én side av det. Den andre er verre: `Dockerfile` installerer samme vei,
+så produksjonsimaget får det som var nyest da imaget ble bygget, og vi kan i dag
+ikke si hvilke versjoner som kjører i Fly. Drift-sjekken er en
+arbeidsflytkostnad; den her kan gjøre skade.
+
+To ting må avgjøres med vilje først, og begge er dine: en lockfil må lages i
+Linux-miljøet (`psycopg[binary]` og `cryptography` er plattformavhengige hjul,
+så min Windows-venv kan ikke lage den), og det må finnes en navngitt rutine som
+løfter låsen — ellers byttes en synlig irritasjon mot et usynlig etterslep.
+
+Mellomløsning hvis det drøyer: la CI kjøre drift-sjekken ukentlig på `main`
+(`schedule:`), så en oppstrøms-endring viser seg som sin egen røde kjøring i
+stedet for å feste seg til neste commit.
+
+## Punkt 3 — diffen i loggen finnes allerede
+
+`gen_openapi.py` skriver 120 linjer unified diff og sender den som
+`::error`-annotasjon. Linja du så (`--- contracts/openapi.json (innsjekket)`)
+**er** diffens første linje. Utdraget var der; det er bare jobbloggen som svarer
+403 anonymt mens annotasjonen er åpen. `gh run view <id>` viser dem direkte.
+
+## To ting du bør vite
+
+1. **En dokumentasjonsendring utløste en produksjonsutrulling.** Commiten rørte
+   `backend/CHANGELOG.md`, og `deploy-backend.yml` trigger på `backend/**`.
+   Utrullingen (`52982917722`) er grønn og ufarlig — `app/` er bit for bit
+   uendret, og jobben er gated bak `needs: test` — men stifilteret burde trolig
+   snevres inn til kode. Jeg har ikke rørt det i denne runden; si fra om du vil
+   ha det som eget issue.
+2. **To varsler notert, ingen av dem handling nå:** starlette sier at `httpx`
+   med `TestClient` er avviklet til fordel for `httpx2`, og anyios pytest-plugin
+   bruker et navn som ryker i pytest 10.
+
+## Denne seksjonen er med vilje ikke committet
+
+`til_utvikler_v027.md` hadde UI-instansens v0.37-notat liggende ucommittet da
+jeg skrev dette. `git commit <sti>` committer arbeidstreets innhold, så å ta med
+fila ville dratt hele deres runde inn i min backend-commit — nøyaktig fella i
+rot-`CLAUDE.md` §7.1. UI-instansen committer fila med sin runde, og får denne
+seksjonen med på kjøpet. Backend-innholdet mitt ligger uansett pushet i
+`backend/CHANGELOG.md`, `AAPNE_PUNKTER.md` og issue-kommentaren.

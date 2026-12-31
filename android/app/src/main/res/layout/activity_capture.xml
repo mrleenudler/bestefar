@@ -32,10 +32,32 @@
         android:alpha="0"
         android:background="#FFFFFF" />
 
-    <!-- Her laa `debugText`: live probe-verdier over kamerabildet. Fjernet i
-         v0.29 — det var et kalibreringsverktoey som sto paa i produksjon.
-         Verdiene finnes fortsatt per frame i logcat (`BestefarCapture`,
-         "probe roi=..."), som er der de hoerer hjemme. -->
+    <!-- Her laa `debugText`: elleve live probe-verdier over kamerabildet,
+         fjernet i v0.29 fordi det var et kalibreringsverktoey som ble staaende
+         paa i produksjon. `gatePanel` under er det samme verktoeyet, men med
+         en BRYTER (Store.testMode, av som standard) — det var mangelen paa
+         bryter som var feilen, ikke verktoeyet. Verdiene logges fortsatt per
+         frame til logcat uansett modus (`BestefarCapture`, "probe roi=...").
+
+         ScrollView: tretten merker i landskap kan bli hoeyere enn skjermen paa
+         en liten telefon, og et merke som faller utenfor er nettopp det man
+         leter etter naar en capture uteblir. -->
+    <ScrollView
+        android:id="@+id/gateScroll"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:layout_margin="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:id="@+id/gatePanel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
 
     <TextView
         android:id="@+id/statusText"
