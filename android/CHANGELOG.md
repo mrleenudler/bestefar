@@ -34,6 +34,62 @@ nåtilstanden.
 
 ---
 
+## v0.38 — probeloggen kan replaye alle tretten parametrene (issue #17 + #16)
+
+Etterarbeid på banerunden 2026-12-29, bestilt som kommentar på issue #17 (og som
+forslag P1 i feltrapporten).
+
+### Fire kolonner: `roi_x,roi_y,roi_w,roi_h`
+
+`stability_frames` og `stability_max_move_frac` regnes av kjernen fra
+ROI-boksens bevegelse mellom rammer. Uten boksen i raden var de **de to eneste
+av tretten parametre som ikke kunne replayes offline** — nøyaktig den
+banekostnaden loggen ble bygget for å fjerne. Replay-modellen reproduserte
+kjernens `should_capture` på 5132 av 5132 rader fra 2026-12-29, men bare med
+stabiliteten holdt fast på verdiene som gjaldt under økten, og ÅP-K7 peker på
+*vinduslengden* som den mest sannsynlige knotten for gjenskinnsporten. Det
+spørsmålet kunne ikke stilles til materialet.
+
+Filhodet sier nå `# bestefar probe-logg v2`, så v1-logger kan skilles fra nye.
+Kolonnene står bakerst, ikke ved siden av `roi_found`: en leser som går på
+kolonneindeks i en v1-logg treffer fortsatt riktig.
+
+Tallene er heltall. Kjernens egen historikk er en `cv::Rect`, så boksen *er*
+heltallig i framekoordinater — desimaler ville vært en presisjon som ikke
+finnes.
+
+### Broen: 18 → 20 verdier
+
+Samme regel som i v0.37, og boksen viser hva den koster: indeks 8 og 9 *er*
+`quad[0]`/`quad[1]` og har ligget i protokollen siden kjerne 1.0, mens bredde og
+høyde måtte bakerst. Boksen ligger dermed på tre indekser i stedet for fire på
+rad. Alternativet var å flytte elleve felter. Se `android/ARCHITECTURE.md`,
+«Flat-array-protokollen utvides bakfra».
+
+Ingen kjerneendring og ingen FFI-endring: `quad` har alltid vært i structen, og
+den er aksejustert, så `quad[4]−quad[0]` og `quad[5]−quad[1]` er bredden og
+høyden.
+
+### «Rygg litt — hele skiva må inn i bildet» (#16)
+
+Eieren ba om dette hintet to ganger (2026-11-12 og 2026-11-13) og det ble ikke
+med i v0.37. `edge_cut` inngår i `quality_ok`, så en avkuttet skive ble meldt som
+«hold kamera nærmere / bedre lys» — **stikk motsatt av det som må til**, og en
+bruker som følger rådet går nærmere helt til capturen aldri kommer.
+
+Grenen står derfor før `status_quality`, og den krever at porten er på: er
+`block_edge_cut` slått av i tersklene, blokkerer ikke kuttet noe, og hintet ville
+sendt brukeren bort fra skiva uten grunn.
+
+### Ikke kjørt på enhet
+
+Verifisert så langt et bygg rekker: `assembleDebug` grønt 2026-12-31. En logg med
+de nye kolonnene er ikke skrevet på telefon, og hintet er ikke sett utløse i
+felt. Begge er av den sorten som kan feile stille — en kolonne kan være tom og en
+gren kan aldri treffes.
+
+---
+
 ## v0.37 — gatene er synlige, og tersklene kan endres på banen (issue #16 + #17)
 
 Bestilt foran en banerunde mot ekte Kongsberg-skjermer. Begge issuene handler om

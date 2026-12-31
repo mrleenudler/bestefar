@@ -804,3 +804,54 @@ fila ville dratt hele deres runde inn i min backend-commit — nøyaktig fella i
 rot-`CLAUDE.md` §7.1. UI-instansen committer fila med sin runde, og får denne
 seksjonen med på kjøpet. Backend-innholdet mitt ligger uansett pushet i
 `backend/CHANGELOG.md`, `AAPNE_PUNKTER.md` og issue-kommentaren.
+
+---
+
+# UI — tillegg: v0.38 etter banerunden (issue #17 + #16)
+
+v0.37 er committet slik den sto på telefonen din, og `android/CHANGELOG.md` er
+rettet: seksjonen som sa «ingenting er kjørt på telefon» sier nå hva runden
+faktisk viste på banen 2026-12-29. Tre av de fire tingene som kunne feilet
+stille er sett — merkene tegnes, CSV-en får rader, delingen virker.
+**Terskeloverstyringen står fortsatt igjen** (punkt 4 over, `min_sharpness` =
+9999), og den er den eneste av de fire som beviser at tallene når kjernen. Alle
+32 øktene kjørte defaultverdiene, så den er ikke besvart av materialet.
+
+## De fire kolonnene er inne (v0.38)
+
+`roi_x,roi_y,roi_w,roi_h` bakerst i raden, filhodet sier nå `v2`. Boksen er
+aksejustert, så `quad[4]−quad[0]` er bredden — ingen kjerneendring, ingen
+FFI-endring, slik kommentaren din sa. Broen gikk fra 18 til 20 verdier etter
+samme regel som i v0.37.
+
+Boksen ligger nå på tre indekser i protokollen (8, 9 og 18, 19), fordi
+`quad_x0`/`quad_y0` har ligget på 8 og 9 siden kjerne 1.0. Det er prisen for
+regelen om at nye felter går bakerst, og den er notert i `ARCHITECTURE.md` der
+noen vil lete etter den.
+
+## Én ting til, som du hadde bedt om to ganger
+
+«Rygg litt — hele skiva må inn i bildet» kom ikke med i v0.37, og det burde den.
+`edge_cut` inngår i `quality_ok`, så en avkuttet skive ble meldt som «hold kamera
+nærmere / bedre lys» — motsatt råd av det som må til, og en bruker som følger det
+går nærmere helt til capturen aldri kommer. Grenen står nå før `status_quality`
+og krever at `block_edge_cut` er på. Porten feilet på 13,5 % av rammene i
+feltmaterialet og var eneste feilende port 51 ganger, så hintet vil bli sett.
+
+## Ikke kjørt på enhet
+
+`assembleDebug` grønt 2026-12-31; ingen enhet tilkoblet. En v2-logg er ikke
+skrevet på telefon, og rygg-hintet er ikke sett utløse. Verdt å sjekke med vilje:
+at de fire siste kolonnene har tall og ikke står tomme, og at hintet faktisk
+kommer når du går for nær.
+
+`dist\` har ikke fått noen APK — `versionCode` 38 finnes foreløpig bare i repoet.
+
+## Ett spørsmål
+
+Feltrapporten fører **T1a** (tidsgrense-resultat vises som usikkert, ikke som
+sum) som «allerede bestilt i 0.38». Jeg finner ingen slik bestilling — verken
+issue eller linje i `musingsUI.txt` — og har ikke bygget den. Den hører hjemme i
+UI, og funnet bak den (6 treff / 52 poeng på en tom skive) er det dyreste i hele
+runden. Si fra om den skal med i 0.38, så lager jeg issuet selv; jeg vil bare
+ikke bygge om resultatskjermen på en bestilling jeg ikke finner.

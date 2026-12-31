@@ -16,6 +16,9 @@ namespace {
 // [12]=block_edge_cut
 constexpr jsize kParamCount = 13;
 
+// Probe-protokollen (rekkefoelgen staar ved nativeAutoCaptureFeed under).
+constexpr jsize kProbeCount = 20;
+
 void params_from_array(const jdouble* v, BfAutoCaptureParams* p) {
     p->stability_frames = static_cast<int32_t>(v[0]);
     p->stability_max_move_frac = v[1];
@@ -122,15 +125,24 @@ Java_no_bestefar_app_BestefarCore_nativeAutoCaptureDestroy(JNIEnv*, jobject, jlo
     bf_autocapture_destroy(reinterpret_cast<BfAutoCapture*>(handle));
 }
 
-// feed(handle, yPlane, w, h, stride) -> double[18]:
+// feed(handle, yPlane, w, h, stride) -> double[20]:
 // [roi_found, sharpness, clip_lo, clip_hi, coverage, stable, quality_ok,
-//  should_capture, quad_x0, quad_y0, screen_width_frac, size_ok,
-//  bull_width_frac, glare_frac, glare_ok, ring_evidence, content_ok, edge_cut]
+//  should_capture, roi_x, roi_y, screen_width_frac, size_ok,
+//  bull_width_frac, glare_frac, glare_ok, ring_evidence, content_ok,
+//  edge_cut, roi_w, roi_h]
 // (holdes i synk med BestefarCore.kt)
 //
-// De tre siste kom med kjerne 1.1.0 (issue #16) og staar BAKERST med vilje:
-// indeksene 0-14 er uendret, saa en eldre leser av protokollen er fortsatt
-// korrekt - den ser bare ikke de nye feltene.
+// Nye felter staar BAKERST med vilje: indeksene 0-14 er uendret siden kjerne
+// 1.0 og 0-17 siden 1.1.0, saa en eldre leser av protokollen er fortsatt
+// korrekt - den ser bare ikke de nye feltene. [15]-[17] kom med kjerne 1.1.0
+// (issue #16); [18]-[19] med v0.38 (issue #17).
+//
+// ROI-boksen er delt over tre indekser av samme grunn: [8] og [9] ER quad[0]
+// og quad[1], altsaa boksens oeverste venstre hjoerne, og har ligget der siden
+// kjerne 1.0 under navnet quad_x0/quad_y0. Bredde og hoeyde kunne ikke legges
+// ved siden av dem uten aa flytte alt bakenfor. Boksen er aksejustert
+// (autocapture.cpp bygger quad av roi_box), saa de fire tallene er hele
+// informasjonen - ingenting av quad[2..3] og quad[6..7] gaar tapt.
 JNIEXPORT jdoubleArray JNICALL
 Java_no_bestefar_app_BestefarCore_nativeAutoCaptureFeed(JNIEnv* env, jobject,
                                                         jlong handle, jbyteArray yPlane,
@@ -141,7 +153,7 @@ Java_no_bestefar_app_BestefarCore_nativeAutoCaptureFeed(JNIEnv* env, jobject,
     bf_autocapture_feed(reinterpret_cast<BfAutoCapture*>(handle), &img, &probe);
     env->ReleaseByteArrayElements(yPlane, buf, JNI_ABORT);
 
-    const jdouble v[18] = {
+    const jdouble v[kProbeCount] = {
         static_cast<jdouble>(probe.roi_found), probe.sharpness,
         probe.clip_lo_frac, probe.clip_hi_frac, probe.coverage,
         static_cast<jdouble>(probe.stable), static_cast<jdouble>(probe.quality_ok),
@@ -150,9 +162,11 @@ Java_no_bestefar_app_BestefarCore_nativeAutoCaptureFeed(JNIEnv* env, jobject,
         probe.bull_width_frac, probe.glare_frac,
         static_cast<jdouble>(probe.glare_ok), probe.ring_evidence,
         static_cast<jdouble>(probe.content_ok),
-        static_cast<jdouble>(probe.edge_cut)};
-    jdoubleArray out = env->NewDoubleArray(18);
-    env->SetDoubleArrayRegion(out, 0, 18, v);
+        static_cast<jdouble>(probe.edge_cut),
+        // BR - TL. quad er TL,TR,BR,BL av en aksejustert boks.
+        probe.quad[4] - probe.quad[0], probe.quad[5] - probe.quad[1]};
+    jdoubleArray out = env->NewDoubleArray(kProbeCount);
+    env->SetDoubleArrayRegion(out, 0, kProbeCount, v);
     return out;
 }
 

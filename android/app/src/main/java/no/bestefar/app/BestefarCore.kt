@@ -78,6 +78,25 @@ object BestefarCore {
          * naar en capture uteblir.
          */
         val edgeCut: Boolean,
+        /**
+         * Apparat-ROI-ens boks i KLIENTENS framekoordinater — ikke i den
+         * nedskalerte opploesningen kjernen prober paa; kjernen skalerer den
+         * tilbake foer den rapporteres (`bestefar_ffi.h`, `quad`-kommentaren).
+         *
+         * Dette er de eneste maaleverdiene stabilitetskriteriet regnes av:
+         * `stable` er «boksens TL og BR har flyttet seg mindre enn
+         * `stability_max_move_frac` x framediagonalen gjennom
+         * `stability_frames` rammer». Uten boksen i probeloggen er de to
+         * parametrene de eneste av tretten som ikke kan replayes offline
+         * (issue #17).
+         *
+         * Gyldig kun naar [roiFound]; ellers staar de paa det kjernen skrev,
+         * og kjernen nullstiller sin egen historikk i samme tilfelle.
+         */
+        val roiX: Double,
+        val roiY: Double,
+        val roiW: Double,
+        val roiH: Double,
     )
 
     /**
@@ -170,6 +189,14 @@ object BestefarCore {
                 ringEvidence = v[15],
                 contentOk = v[16] > 0.5,
                 edgeCut = v[17] > 0.5,
+                // [8] og [9] er boksens oeverste venstre hjoerne (quad[0..1])
+                // og har ligget i protokollen siden kjerne 1.0; bredde og
+                // hoeyde kom bakerst. Se protokoll-kommentaren i
+                // jni_bridge.cpp.
+                roiX = v[8],
+                roiY = v[9],
+                roiW = v[18],
+                roiH = v[19],
             )
         }
 

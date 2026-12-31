@@ -198,14 +198,23 @@ Kotlin-datastrukturene i `BestefarCore.kt` speiler C-structene. Kontrakten selv 
 statuskoder, `BfResult`-feltene, `BF_MAX_HITS` — er dokumentert i
 `core/ARCHITECTURE.md`, «CV-kontrakt».
 
-### Flat-array-protokollen utvides bakfra (v0.37)
+### Flat-array-protokollen utvides bakfra (v0.37, v0.38)
 
 Begge veier over broen er flate `double[]`. **Nye felter legges bakerst**, aldri
 inn i midten: probe-arrayen gikk fra 15 til 18 verdier da kjerne 1.1.0 la til
-`ring_evidence`, `content_ok` og `edge_cut` (issue #16), og indeksene 0–14 er
-uendret. Det gjør at de to halvdelene kan være usynkroniserte i én retning uten
-å lyve — en gammel leser ser bare ikke de nye feltene — mens en innskyving på
-midten ville gitt stille feil-tolkede tall.
+`ring_evidence`, `content_ok` og `edge_cut` (issue #16), og fra 18 til 20 da
+ROI-boksens bredde og høyde ble lagt til i v0.38 (issue #17). Indeksene 0–14 er
+uendret siden kjerne 1.0, 0–17 siden 1.1.0. Det gjør at de to halvdelene kan
+være usynkroniserte i én retning uten å lyve — en gammel leser ser bare ikke de
+nye feltene — mens en innskyving på midten ville gitt stille feil-tolkede tall.
+
+Prisen betales i lesbarhet, og ROI-boksen er stedet den synes: indeks 8 og 9
+*er* `quad[0]` og `quad[1]`, altså boksens øverste venstre hjørne, og har ligget
+der siden kjerne 1.0 under navnet `quad_x0`/`quad_y0` — mens bredde og høyde
+ligger på 18 og 19. Boksen er delt over tre indekser fordi alternativet var å
+flytte elleve felter. Den er aksejustert (kjernen bygger `quad` av `roi_box`),
+så de fire tallene er hele informasjonen; `quad[2..3]` og `quad[6..7]` er
+avledede hjørner og krysser ikke broen.
 
 ### Tersklene eies av kjernen, også når klienten overstyrer dem (v0.37)
 

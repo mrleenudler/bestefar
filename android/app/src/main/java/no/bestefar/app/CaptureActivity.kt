@@ -242,9 +242,22 @@ class CaptureActivity : AppCompatActivity() {
         runOnUiThread {
             if (capturing.get()) return@runOnUiThread   // «Klar!»-UI eier skjermen
             // Én rolig hovedinstruks; kun reelle kvalitetsblokkere (gjenskinn,
-            // lys/fokus) faar egne hint. Ingen groenn ramme foer bildet er tatt.
+            // kutt, lys/fokus) faar egne hint. Ingen groenn ramme foer bildet
+            // er tatt.
+            //
+            // edge_cut staar FOER status_quality, ikke etter: porten inngaar i
+            // quality_ok, saa uten en egen gren ville en avkuttet skive blitt
+            // meldt som «hold kamera naermere» - stikk motsatt av det som maa
+            // til, og brukeren ville gaatt naermere helt til capturen aldri
+            // kom (eiers merknad paa issue #16, staar i to runder).
+            //
+            // Hintet krever at porten er PAA: er block_edge_cut slaatt av i
+            // tersklene, blokkerer ikke kuttet noe, og et hint om aa rygge
+            // ville sendt brukeren bort fra skiva uten grunn.
             statusText.text = when {
                 probe.roiFound && !probe.glareOk -> getString(R.string.status_glare)
+                probe.roiFound && probe.edgeCut && params.blockEdgeCut >= 0.5 ->
+                    getString(R.string.status_cut)
                 probe.roiFound && probe.sizeOk && !probe.qualityOk ->
                     getString(R.string.status_quality)
                 else -> getString(R.string.status_compose)

@@ -20,6 +20,14 @@ import java.util.Locale
  * `content_ok`, …) er kjernens egne dommer med de tersklene; en replay regner
  * sine egne ut fra maaleverdiene.
  *
+ * **ALLE tretten parametrene maa kunne replayes, ellers er loeftet over bare
+ * nesten sant.** `stability_frames` og `stability_max_move_frac` regnes av
+ * ROI-boksens bevegelse mellom rammer, og saa lenge boksen manglet i raden var
+ * de to de eneste som krevde en ny banerunde (maalt i felt 2026-12-29: resten
+ * lot seg replaye paa 5132 av 5132 rader, med stabiliteten holdt fast). Derfor
+ * `roi_x,roi_y,roi_w,roi_h` i v2 — en kolonne som «kan legges til senere» er
+ * en banerunde til.
+ *
  * **Innholdet er maaletall, ikke bilder.** Loggen inneholder ingen piksler,
  * ingen posisjon og ingenting om brukeren — den kan deles fritt.
  *
@@ -59,7 +67,14 @@ class ProbeLog private constructor(private val file: File) : AutoCloseable {
                 append(b(p.sizeOk)); append(',')
                 append(b(p.glareOk)); append(',')
                 append(b(p.contentOk)); append(',')
-                append(b(p.shouldCapture)); append('\n')
+                append(b(p.shouldCapture)); append(',')
+                // Heltall: kjernens egen historikk er en cv::Rect, saa boksen
+                // ER heltallig i framekoordinater. Desimaler her ville vaert
+                // en presisjon som ikke finnes.
+                append(f(p.roiX, 0)); append(',')
+                append(f(p.roiY, 0)); append(',')
+                append(f(p.roiW, 0)); append(',')
+                append(f(p.roiH, 0)); append('\n')
             })
             // Jevnlig flush. Uten den ligger de siste sekundene i buffer, og en
             // oekt som avsluttes med force-stop gir en fil som SER komplett ut
@@ -103,7 +118,11 @@ class ProbeLog private constructor(private val file: File) : AutoCloseable {
             "ts_ms,frame,frame_w,frame_h,roi_found,sharpness,clip_lo_frac," +
             "clip_hi_frac,coverage,screen_width_frac,bull_width_frac," +
             "glare_frac,ring_evidence,edge_cut,stable,quality_ok,size_ok," +
-            "glare_ok,content_ok,should_capture"
+            "glare_ok,content_ok,should_capture," +
+            // v2 (issue #17): ROI-boksen i framekoordinater. Staar bakerst,
+            // ikke ved siden av roi_found, slik at en leser som gaar paa
+            // kolonneindeks i en v1-logg fortsatt treffer riktig.
+            "roi_x,roi_y,roi_w,roi_h"
 
         fun dir(ctx: Context): File =
             File(ctx.getExternalFilesDir(null), "probelog").apply { mkdirs() }
@@ -135,7 +154,7 @@ class ProbeLog private constructor(private val file: File) : AutoCloseable {
                 log.writer = f.bufferedWriter()
                 val v = params.toArray()
                 log.writer?.write(buildString {
-                    append("# bestefar probe-logg v1\n")
+                    append("# bestefar probe-logg v2\n")
                     append("# app=").append(BuildConfig.VERSION_NAME)
                     append(" kjerne=").append(BestefarCore.version)
                     append(" enhet=").append(android.os.Build.MANUFACTURER)

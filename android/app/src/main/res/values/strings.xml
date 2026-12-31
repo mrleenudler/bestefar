@@ -22,6 +22,9 @@
     <string name="status_compose">Beveg telefonen slik at skjermen passer i rammen.</string>
     <string name="status_quality">Hold kamera nærmere / bedre lys</string>
     <string name="status_glare">Gjenskinn på skjermen — prøv en annen vinkel</string>
+    <!-- Kutt-porten (edge_cut). Eget hint fordi rådet er det motsatte av
+         status_quality: her skal brukeren bort fra skiva, ikke nærmere. -->
+    <string name="status_cut">Rygg litt — hele skiva må inn i bildet</string>
     <string name="status_ready">Klar!</string>
 
     <!-- Resultatkort -->
