@@ -1286,6 +1286,71 @@ nettleseren — ingen feilmelding noe sted.
 
 ---
 
+## B-56 Lockfil for CI og image, ikke øvre grenser i kravfila
+
+**Valgt 2026-12-31, etter eiers avgjørelse av ÅP-B15.**
+
+Ingen linje i `requirements*.txt` hadde øvre grense, og CI, deploy-jobben og
+`Dockerfile` installerte alle med en bar `pip install -r`. Hver kjøring hentet
+derfor det som fantes den dagen, og to kjøringer av samme commit var ikke samme
+miljø.
+
+**To ulike skader, og den synlige var den minste.** Den som ble oppdaget først,
+var at drift-sjekken mot `contracts/openapi.json` ble rød 2026-12-30 fordi
+FastAPI gikk 0.141 → 0.170 og begynte å skrive `"format": "binary"` på et felt
+(issue #18). Ingen hadde rørt backend-kode. Det er en arbeidsflytkostnad: en
+sjekk som kan bli rød uten at noen har gjort noe galt, blir lest som støy, og da
+fanger den ikke den ekte driften heller. Den som *ikke* ble oppdaget, er at
+`Dockerfile` installerte samme vei — produksjonsimaget fikk det som var nyest da
+imaget ble bygget, og det er ikke nødvendigvis settet CI testet. Vi kunne ikke
+navngi versjonene som kjørte i Fly.
+
+**Forkastet: øvre grenser i `requirements.txt`** (`fastapi>=0.111,<0.171`).
+Billigere å skrive, og den demper drift-sjekken. Men den treffer bare den minste
+av de to skadene: imaget ville fortsatt kunne velge fritt *innenfor* taket, så
+to builds av samme commit kunne fortsatt gi ulike patch-versjoner. Taket må
+dessuten flyttes for hånd ved hver oppgradering, og et tak ingen flytter blir
+til en pin ingen har bestemt seg for.
+
+**Hvordan låsen er laget, og hvorfor akkurat slik:**
+
+- **Kompilert for `x86_64-manylinux_2_28` / py3.12**, ikke for utviklermaskinen.
+  `psycopg[binary]` og `cryptography` er plattformavhengige hjul, så en lås laget
+  i Windows-venv-en ville ikke vært installerbar i `python:3.12-slim`. Prisen er
+  at låsen ikke kan installeres lokalt, og at det lokale løpet derfor kan ha
+  andre versjoner enn CI. Det er akseptert, og følgen er skrevet ned begge steder
+  (`CLAUDE.md`, `README.md`): **CI-kjøringen er fasiten.**
+- **Dev-låsen kompileres med `-c requirements.lock`.** Uten den er de to filene
+  to uavhengige oppløsninger av samme krav, og de kan velge hver sin
+  `sqlalchemy`. Da ville CI testet ett sett og imaget installert et annet — det
+  er problemet låsen skulle fjerne, bare flyttet ett hakk innover der det er
+  vanskeligere å få øye på. Dev-låsen er produksjonslåsen pluss seks
+  pytest-pakker og ingenting annet.
+- **Låsen bærer sin egen generatorkommando** som header. En lås man ikke vet
+  hvordan ble laget, kan ikke lages på nytt likt — og da er reproduserbarheten
+  bare tilsynelatende.
+
+**Prisen, sagt rett ut:** sikkerhetsoppdateringer slutter å komme av seg selv.
+Det er derfor rutinen i `CLAUDE.md` har en frist (minst kvartalsvis) og ikke bare
+en oppfordring. Uten fristen har vi byttet en synlig irritasjon mot et usynlig
+etterslep, og etterslepet forfaller i stillhet. Dette er samme form som
+`BACKUP_ESCROW_SECRET`-advarselen var før den ble et tiltak (rot-`CLAUDE.md`
+§7.3): en advarsel i en kommentar er ikke et tiltak, og en frist uten en eier er
+ikke en frist.
+
+**Kjent luke:** ingenting i CI sjekker at låsen er i takt med `requirements.txt`.
+`uv pip compile` har ingen `--check` (uv 0.11.6), så en slik sjekk ville krevd uv
+i CI-jobben. Det som delvis dekker luken, er at CI installerer fra låsen:
+`Roekt-test import` faller hvis en pakke er lagt til i `.txt`, brukt ved import
+og glemt i låsen. En pakke som først brukes i en sjelden kodesti, fanges ikke.
+
+*Kilde: issue #18; ÅP-B15; `requirements.lock`-headerne; `backend/CLAUDE.md`
+(«Avhengigheter»). Verifisert 2026-12-31: alle 37 pinnede pakker finnes som hjul
+for målplattformen (`uv pip install --dry-run --only-binary :all:`), så
+`python:3.12-slim` trenger ingen kompilator.*
+
+---
+
 # Beslutninger uten dokumentert begrunnelse
 
 Disse verdiene og valgene står i koden uten at det er skrevet ned *hvorfor*

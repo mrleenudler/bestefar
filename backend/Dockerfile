@@ -6,8 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Laasen, ikke requirements.txt. Med bare >=-grenser fikk imaget det som var
+# nyest da det ble bygget, og det er ikke noedvendigvis settet CI testet - vi
+# kunne ikke si hvilke versjoner som faktisk kjoerte i Fly (AAP-B15).
+# requirements.lock er kompilert for x86_64-manylinux_2_28 / py3.12, som er
+# nettopp denne basen. Bytter du base-image, maa laasen kompileres paa nytt.
+COPY requirements.lock .
+RUN pip install --no-cache-dir -r requirements.lock
 
 COPY app ./app
 COPY alembic.ini ./alembic.ini

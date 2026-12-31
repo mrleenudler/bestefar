@@ -68,6 +68,16 @@ copy .env.example .env          # fyll inn ved behov
 SQLite som standard (`bestefar.db`); sett `DATABASE_URL` for Postgres.
 Interaktiv API-dok paa `/docs` naar `ENV != prod`.
 
+**Lokalt installeres `.txt`, ikke `.lock`** — og det er med vilje.
+`requirements.lock` / `requirements-dev.lock` er kompilert for
+`x86_64-manylinux_2_28`, altsaa for CI-runneren og for `python:3.12-slim` i
+`Dockerfile`. `psycopg[binary]` og `cryptography` er plattformavhengige hjul, saa
+laasen lar seg ikke installere paa Windows.
+
+Foelgen er at din venv kan ha andre versjoner enn CI og produksjon. Det er
+akseptert, men det betyr at **CI-kjoeringen er fasiten**, ikke ditt lokale loep —
+se rutinen i `CLAUDE.md`.
+
 ## Drift (backend_spec §0.1)
 
 | | |

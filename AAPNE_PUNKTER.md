@@ -694,7 +694,37 @@ uten at noe er valgt:
 Konklusjonen som *ikke* er trukket: hvilken mekanisme. Den er fortsatt det
 åpne i dette punktet, og bør avgjøres én gang for begge.
 
-### ÅP-B15 — Ingen avhengighet har øvre grense, så CI måler også oppstrøm · label `backend`
+### ~~ÅP-B15 — Ingen avhengighet har øvre grense, så CI måler også oppstrøm~~ · **LUKKET 2026-12-31**
+
+Eier avgjorde samme dag punktet ble meldt: **lockfil.** Bygget som B-56.
+
+`backend/requirements.lock` (37 pakker) og `requirements-dev.lock` (samme lås +
+seks pytest-pakker, kompilert med `-c requirements.lock` så de ikke kan sprike).
+Begge kompilert med `uv pip compile` for `x86_64-manylinux_2_28` / py3.12, og
+begge bærer generatorkommandoen som header. `ci.yml`, `deploy-backend.yml` og
+`Dockerfile` installerer nå fra låsen; `requirements*.txt` er fortsatt kravfila,
+og er det lokal utvikling installerer — låsen er Linux-only, fordi
+`psycopg[binary]` og `cryptography` er plattformavhengige hjul.
+
+Rutinen som løfter låsen står i `backend/CLAUDE.md` («Avhengigheter»): egen
+commit, full testkjøring **og** `gen_openapi.py --check`, ved behov og minst én
+gang per kvartal. Fristen er en del av tiltaket — uten den er prisen for
+reproduserbarheten et usynlig etterslep på sikkerhetsoppdateringer.
+
+**To ting punktet ikke løste:**
+
+- Ingenting i CI sjekker at låsen er i takt med `requirements.txt`. `uv pip
+  compile` har ingen `--check` (uv 0.11.6), så sjekken ville krevd uv i
+  CI-jobben. Delvis dekket av at `Roekt-test import` faller hvis en pakke mangler
+  i låsen og brukes ved import.
+- `deploy-backend.yml` trigger på `backend/**`, så en ren dokumentasjonsendring
+  utløser en produksjonsutrulling. Observert 2026-12-31 (`52982917722`, grønn).
+  Ufarlig, men stifilteret burde snevres inn til kode. Ikke gjort; venter på at
+  eier vil ha det som eget punkt.
+
+Teksten under er slik punktet ble meldt, og står uendret.
+
+### ÅP-B15 (som meldt) — Ingen avhengighet har øvre grense · label `backend`
 
 Alle linjer i `backend/requirements.txt` er `>=` uten tak, og både CI og
 `Dockerfile` installerer med en bar `pip install -r`. Hver kjøring henter derfor

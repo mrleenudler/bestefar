@@ -32,7 +32,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
-      - run: pip install -r backend/requirements-dev.txt
+      # Fra laasen - se ci.yml. Denne jobben er den som staar mellom en feil og
+      # produksjon, saa den maa teste det settet imaget faktisk faar: Dockerfile
+      # installerer fra requirements.lock, og requirements-dev.lock er den samme
+      # laasen pluss pytest (kompilert med -c requirements.lock).
+      - run: pip install -r backend/requirements-dev.lock
       # Samme annotasjons-innpakning som i ci.yml. Uten den er en roed
       # test-jobb her uleselig - jobbloggen svarer 403 uten token - og det er
       # nettopp denne jobben som staar mellom en feil og produksjon.

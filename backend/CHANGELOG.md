@@ -42,6 +42,47 @@ svarer «i takt med koden», og `pytest backend\tests -q` gir 261 passed,
 At en oppstrøms-utgivelse kan gjøre drift-sjekken rød uten at noen har rørt
 koden, er ikke rettet her — se ÅP-B15.
 
+---
+
+**Lockfil for avhengighetene** (B-56, lukker ÅP-B15). Eier avgjorde punktet samme
+dag det ble meldt, og mekanismen bak avsnittet over er nå borte.
+
+`requirements.lock` (37 pakker) og `requirements-dev.lock` (samme lås + seks
+pytest-pakker) er kompilert med `uv pip compile` for
+`x86_64-manylinux_2_28` / py3.12. `ci.yml`, `deploy-backend.yml` og `Dockerfile`
+installerer fra låsen. `requirements*.txt` er fortsatt kravfila — med `>=` og
+begrunnelsene — og er det lokal utvikling installerer, siden låsen er Linux-only
+(`psycopg[binary]` og `cryptography` er plattformavhengige hjul). Følgen er
+skrevet ned i `CLAUDE.md` og `README.md`: **CI-kjøringen er fasiten**, ikke det
+lokale løpet.
+
+Dev-låsen er kompilert med `-c requirements.lock`. Uten den er de to filene to
+uavhengige oppløsninger som kan velge hver sin `sqlalchemy`, og da tester CI ett
+sett mens imaget installerer et annet — samme problem, flyttet ett hakk innover.
+
+**Funnet underveis:** låsen valgte fastapi 0.170.9, mens kontrakten over ble
+verifisert under 0.170.8. Siden låsen er det CI faktisk installerer, ble
+`gen_openapi.py --check` kjørt på nytt med 0.170.9 — fortsatt i takt, ingen ny
+regenerering nødvendig. Det er grunnen til at rutinen krever kontraktsjekken ved
+hvert løft og ikke bare testkjøring.
+
+Rutinen står i `CLAUDE.md` («Avhengigheter»): egen commit, full testkjøring +
+`gen_openapi.py --check`, ved behov og minst én gang per kvartal. Fristen er en
+del av tiltaket; begrunnelsen og det forkastede alternativet (øvre grenser i
+kravfila) står i `BESLUTNINGER.md` B-56.
+
+Verifisert før commit: alle 37 pinnede pakker finnes som hjul for målplattformen
+(`uv pip install --dry-run --only-binary :all:` mot
+`x86_64-manylinux_2_28`/3.12), så `python:3.12-slim` trenger ingen kompilator;
+`pytest backend\tests -q` → 261 passed, 1 skipped; `gen_openapi.py --check` → i
+takt; begge arbeidsflytfilene parser (`yaml.safe_load`, jobbene intakte).
+
+At selve installasjonen fra låsen virker i CI og at imaget bygger, kan bare
+kjøringen vise — den føres inn under når den har svart.
+
+**Kjent luke:** ingenting i CI sjekker at låsen er i takt med `requirements.txt`
+— `uv pip compile` har ingen `--check`. Se B-56.
+
 ## 2026-08-23
 
 **§4 — `/.well-known/assetlinks.json`** (B-55). Android App Links-erklæringen

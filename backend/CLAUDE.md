@@ -28,6 +28,69 @@ Postgres hvis du vil ha et utkast, og les det som et utkast.
 `tests/test_migrations.py` kjører bare mot Postgres, av samme grunn. CI kjører
 derfor hele suiten to ganger — SQLite og Postgres.
 
+## Avhengigheter: `.txt` er kravet, `.lock` er det som installeres
+
+Fire filer, og det er verdt å holde dem fra hverandre:
+
+| Fil | Hva den er | Hvem leser den |
+|---|---|---|
+| `requirements.txt` | **Kravet** — hvilke pakker vi trenger, med `>=` og begrunnelsene | mennesker, og `uv pip compile` |
+| `requirements-dev.txt` | Kravet + pytest | samme |
+| `requirements.lock` | **Settet** — alle 37 pakker, nøyaktig versjon | `Dockerfile` |
+| `requirements-dev.lock` | Samme lås + pytest | `ci.yml`, `deploy-backend.yml` |
+
+**Låsen er kompilert for Linux, ikke for din maskin.** Målet er
+`x86_64-manylinux_2_28` / py3.12 — CI-runneren og `python:3.12-slim`.
+`psycopg[binary]` og `cryptography` er plattformavhengige hjul, så låsen lar seg
+ikke installere i `backend\.venv` på Windows. Lokalt installerer du fortsatt
+`requirements-dev.txt`. Følgen er at ditt lokale løp kan ha andre versjoner enn
+CI; **CI-kjøringen er fasiten.**
+
+### Rutinen: låsen oppdateres i egen commit
+
+**Ved behov, og minst én gang per kvartal.** Går det et kvartal uten løft, har vi
+byttet en synlig irritasjon mot et usynlig etterslep på sikkerhetsoppdateringer
+— det er hele prisen vi betalte for reproduserbarheten, og den forfaller stille.
+
+```powershell
+cd backend
+uv pip compile requirements.txt -o requirements.lock --python-platform x86_64-manylinux_2_28 --python-version 3.12
+uv pip compile requirements-dev.txt -o requirements-dev.lock --python-platform x86_64-manylinux_2_28 --python-version 3.12 -c requirements.lock
+```
+
+Begge kommandoene står også i hver sin låsefil, som header.
+
+Fire ting som ikke er valgfrie:
+
+1. **`-c requirements.lock` på dev-låsen.** Uten den er de to filene to
+   uavhengige oppløsninger, og da kan CI teste en annen `sqlalchemy` enn den
+   produksjonsimaget installerer. Det er nøyaktig problemet låsen skulle fjerne,
+   bare flyttet ett hakk. Dev-låsen skal være produksjonslåsen **pluss** pytest
+   og ingenting annet — kontroller det med `Compare-Object` hvis du er i tvil.
+2. **Egen commit, ikke som påheng.** Et versjonsløft og en kodeendring i samme
+   commit kan ikke skilles når noe ryker etterpå, og det er alltid etterpå det
+   oppdages.
+3. **Full testkjøring før commit** — `pytest tests -q`, begge dialekter hvis du
+   har Postgres lokalt. Og **`tools/gen_openapi.py --check`**: FastAPI endrer
+   OpenAPI-utdata mellom versjoner, så et løft kan gjøre den innsjekkede
+   kontrakten utdatert uten at én linje kode er endret. Da hører regenereringen
+   til i *samme* commit som løftet. Det var slik issue #18 oppsto.
+4. **Les diffen, ikke bare utfallet.** `git diff requirements.lock` viser hva som
+   faktisk flyttet seg. En major-bump på `sqlalchemy` eller `pydantic` som
+   passerer testene, er ikke det samme som en patch på `certifi`.
+
+### Når du endrer `requirements*.txt`
+
+Legger du til eller fjerner en pakke, **recompile i samme commit**. Ingenting i
+CI sjekker at låsen er i takt med kravfila — `uv pip compile` har ingen
+`--check`, så en slik sjekk ville krevd uv i CI-jobben. Den finnes ikke i dag,
+og det er en kjent luke.
+
+Det som *delvis* dekker den, er at CI og deploy installerer fra låsen: en pakke
+du har lagt til i `.txt` og brukt i koden, men glemt å kompilere inn, mangler da
+i miljøet og `Roekt-test import`-steget faller. Det fanger en manglende pakke
+som brukes ved import. Det fanger ikke en som først brukes i en sjelden kodesti.
+
 ## Hvor tingene står
 
 | Fil | Hva |
@@ -38,6 +101,7 @@ derfor hele suiten to ganger — SQLite og Postgres.
 | `backend/CHANGELOG.md` | Når det ble bygget. **Datostemplede notater hører hit, ikke inn i spec-paragrafene** — der gjorde de det umulig å lese en paragraf som en beskrivelse av nåtilstanden. |
 | `backend/README.md` | Oppsett, drift, datamodell, migrasjoner |
 | `../contracts/openapi.json` | Generert fra appen. **Regenerer og sjekk inn i samme commit** når du endrer en rute, en Pydantic-modell eller en parameter — CI feiler ellers. `tools/gen_openapi.py`. |
+| `requirements*.lock` | Versjonene CI og produksjon faktisk installerer. Kompilert for Linux — se «Avhengigheter» over for rutinen som løfter dem |
 | `../AAPNE_PUNKTER.md` | Det som ikke kan besluttes i kode. Backend-punktene er ÅP-B*, driftspunktene ÅP-E* |
 | `../docs/ARCHITECTURE.md` | Bygg/CI for alle tre områder |
 
@@ -82,6 +146,10 @@ det stå i `BESLUTNINGER.md` hvorfor, og den gamle begrunnelsen skal bli ståend
 12. **`contracts/openapi.json` regenereres i samme commit som endringen.** En
     innsjekket kontrakt som stille kommer i utakt med koden er verre enn ingen
     kontrakt: da bygger UI mot noe som ser autoritativt ut uten å være det.
+13. **CI, deploy og `Dockerfile` installerer fra `.lock`, aldri fra `.txt`.**
+    Bytter du en av de tre tilbake til kravfila, er de andre to fortsatt låst, og
+    da tester vi ett sett og ruller ut et annet — uten at noe sier fra.
+    Produksjonsimaget skal kunne navngi versjonene sine.
 
 ## Hva de andre eier
 
