@@ -827,15 +827,130 @@ fasiten i rapporten: skjermen sto i «Alle skudd» og viste bare de **5 siste**
 skuddene (21–25). Det er altså bekreftet at svaret er feil i størrelsesorden,
 men ikke nøyaktig hvor feil.
 
+**Det finnes tre ulike skjermsystemer i bruk i Norge (eier, 2026-12-31).**
+Hvilke, og hvor utbredt hvert av dem er, **er ikke undersøkt** — det er ikke
+gjort noen kartlegging, og tallet er eierens kjennskap til banene, ikke et
+researchresultat. Konsekvensen er likevel klar: kjernen er bygget mot ett av
+tre, og «Kongsberg elektronisk skive» i UI-speccen beskriver dagens
+begrensning, ikke markedet. Før noe besluttes må det vites hvilke tre, om de
+viser skiva vesentlig forskjellig, og hvor mange brukere som møter hvilket.
+
+**Kongsberg-skjermen har selv tre zoomnivåer, og de viser treffene annerledes
+enn standardvisningen (eier, 2026-12-31).** Dette er altså ikke bare et
+spørsmål om andre *apparater*: samme apparat kan vise samme serie på fire
+måter. Felttesten traff det uten å lete etter det — tre bilder (14:27:55,
+14:28:30, 14:37:19) er zoomvisninger, og alle tre ble avvist av analysen. Det
+er riktig oppførsel i dag, men det er ikke verifisert at *alle* zoomnivåer
+avvises, og en bruker som har zoomet får ingen forklaring på hvorfor scannen
+ikke virker. Zoomvisningene i materialet viser dessuten mørk skive på lys
+bakgrunn — motsatt polaritet av standardvisningen.
+
 Åpent: om andre oppsett skal **oppdages og avvises** (med en forklarende
 melding til brukeren) eller **læres**. Ett bilde avgjør ikke det. Det som
-mangler før det kan avgjøres er materiale: flere bilder fra 15 m, og en
-avklaring av hvilke baneoppsett appen faktisk skal dekke.
+mangler før det kan avgjøres er materiale: flere bilder fra 15 m, minst ett per
+zoomnivå, en kartlegging av de tre systemene, og en avklaring av hvilke
+baneoppsett appen faktisk skal dekke.
 
 Merk at dette ikke er samme sak som ÅP-U14 (over-deteksjon på skiva kjernen
 *kan* lese) og heller ikke ÅP-K1 (tersklene i auto-capture). Gatingen slapp
-dette bildet gjennom med gode måltall, og det var riktig — motivet *er* en
+15 m-bildet gjennom med gode måltall, og det var riktig — motivet *er* en
 opplyst skjerm med konsentriske ringer. Feilen oppstår i analysen etterpå.
+
+### ÅP-K6 — Avstandskravet i auto-capture må følges med på i utrullingen · label `kjerne`
+
+*Opprettet 2026-12-31 på eiers instruks. Selve tersklene hører i ÅP-K1; dette
+punktet er oppfølgingen i drift, som er en annen oppgave med en annen
+datakilde.*
+
+`min_screen_width_frac` (0,55) og `min_bull_width_frac` (0,07) avgjør hvor
+langt unna skiva kan stå. Begge ble rekalibrert 2026-11-11 mot `Testsett/` og
+**løsnet** — 0,90 → 0,55 og 0,10 → 0,07 — fordi de avviste bilder som
+analyserer feilfritt.
+
+**Felttesten 2026-12-29 viser at de to nå er løse nok til at avstanden ikke
+lenger er den bindende begrensningen, og at riktigheten faller før porten gjør
+det.** Eier testet skiva bevisst langt unna. Utfallet på de fire mest fjerne
+bildene var alle fire mulige: riktig sum (14:01:07 → 25), feil sum
+(13:59:54 → 50 mot fasit 25), avvist med kode 2 (14:01:27) og avvist med kode 3
+(14:02:11). Portene skilte ikke mellom dem — i replay er verken `skjerm` eller
+`bull` den bindende porten i det øyeblikket kjernen knipser, uansett hvilken
+verdi de settes til i det prøvde spennet (0,40–0,55 og 0,05–0,10).
+
+Det betyr at avstandsgrensen i dag ligger i **analysen**, ikke i gatingen, og
+at den er uskrevet. En bruker som står for langt unna får enten riktig svar,
+feil svar eller en avvisning, uten at noe forteller hvilket.
+
+**Dette kan ikke lukkes med én måleøkt, og skal ikke prøves.** Det som trengs
+er oppfølging over tid i utrullingen:
+
+* Donasjonene bærer `capture_trigger`, og probe-verdiene for `screen_width_frac`
+  og `bull_width_frac` finnes per frame. Spørsmålet som skal kunne besvares er:
+  **ved hvilken målt skjerm-/bullbredde begynner summene å bli feil?**
+* Grensen skal leses av data, ikke settes på forhånd. Settes den for stramt nå,
+  gjentas feilen fra 0,90-verdien som avviste 7 av 10 fasitbilder.
+* Når grensen er kjent, er spørsmålet om den skal håndheves i gatingen (ikke
+  knips) eller i analysen (knips, men si at det var for langt unna). De to gir
+  svært ulik brukeropplevelse, og valget er ikke tatt.
+
+**Forutsetning som må være på plass før målingen betyr noe:** se ÅP-K1 om at
+23 av 34 feltbilder gir mer enn ett svar under ±1 LSB støy. De fjerne bildene
+er i den ustabile klassen. En avstandsgrense kalibrert mot dem kalibreres mot
+støy, ikke mot avstand.
+
+### ÅP-K7 — Gjenskinn: detektoren virker, men verdien svinger rundt terskelen · label `kjerne`
+
+*Opprettet 2026-12-31 på eiers instruks. Terskelverdien hører i ÅP-K1; dette
+punktet er mekanismen, som ikke lar seg løse ved å flytte tallet.*
+
+Gjenskinnsmålet (`glare_frac`, største sammenhengende mettede flekk / blob-
+areal, terskel `max_glare_frac` = 0,05) ble innført uten feltmåling. **Det
+virker: detektoren ser gjenskinnet.** Men felttesten 2026-12-29 viser at
+*verdien svinger over og under terskelen fra ramme til ramme i samme scan*, og
+at capturen derfor utløses på hvilken som helst ramme som tilfeldigvis dypper
+under.
+
+Målt per scan (andel rammer over 0,05, og hva den utløsende rammen målte):
+
+| kl. | median | maks | > 0,05 | kryssinger | ved trigger | resultat |
+|---|---|---|---|---|---|---|
+| 14:02:43 | **0,0498** | 0,0568 | 50 % | 4 | 0,0469 | sum 33 mot fasit 25 |
+| 14:02:20 | 0,0318 | 0,0919 | 15 % | **10** | 0,0493 | sum 29 mot fasit 25 |
+| 13:38:34 | 0,0296 | 0,0615 | 17 % | 6 | 0,0245 | avvist |
+| 13:57:46 | 0,0412 | 0,0546 | 23 % | 4 | 0,0479 | avvist |
+
+«Kryssinger» er antall ganger målet går fram og tilbake over 0,05 i løpet av
+scannen. 14:02:43 er det reneste tilfellet: medianen ligger **på** terskelen,
+scannen tilbringer halve tiden på hver side, og bildet som ble tatt var et av
+dem under.
+
+**Det interessante er at holdevinduet ikke fanger dette, selv om det burde.**
+`glare_ok` inngår i `quality`, og `should_capture` krever at hele
+`stability_frames`-vinduet er godkjent — altså 6 sammenhengende rammer under
+terskelen. Ved ~30 fps er det **0,2 sekund**. Et mål som krysser terskelen ti
+ganger i løpet av en scan har rikelig med 0,2-sekunders vinduer under den.
+Vinduet ble kortet fra 24 til 6 rammer av UX-hensyn (capture-first, se
+`config.h`), og den avveiningen ble gjort før noen visste at dette målet
+oscillerer.
+
+Åpent, og eid av kjernen:
+
+1. **Er svingningen i lyset eller i målet?** Taklampas refleks flytter seg når
+   telefonen beveger seg minimalt, men `measure_glare_frac` er også i seg selv
+   ustabil nær en terskel: den teller største sammenhengende mettede komponent
+   etter morfologisk åpning, og en flekk som så vidt deler seg i to halverer
+   verdien. De to krever ulike tiltak.
+2. **Hysterese eller lengre vindu for akkurat dette kriteriet?** Å kreve at
+   `maks` over de siste N rammene er under terskelen, i stedet for hver enkelt
+   ramme, ville gjort gaten ufølsom for dypp. N kan være større enn
+   `stability_frames` uten å koste UX, siden det ikke er et holdekrav.
+3. **Terskelverdien.** ÅP-K1 foreslår 0,05 → 0,02 på grunnlag av denne økten.
+   Det hjelper på *disse* bildene, men fjerner ikke mekanismen: et mål som
+   oscillerer rundt 0,02 vil gjøre nøyaktig det samme.
+
+**Sammenhengen med over-deteksjonen er direkte:** fem av de sju
+over-deteksjonsbildene i ÅP-U14 har målbart gjenskinn, og kjernen leser
+lysstripa som skuddmerker. Gaten er derfor ikke en komfortfunksjon — den er
+det eneste som står mellom taklampa og en oppdiktet poengsum.
 
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
