@@ -134,8 +134,29 @@ Verifisert før commit: `pytest backend\tests\test_failed_analyses.py -q` → 47
 passed (14 nye), hele suiten → 275 passed, 1 skipped på SQLite (261 før);
 `gen_openapi.py --check` → i takt; kolonnen kompilerer til `JSONB` på Postgres og
 `JSON` på SQLite. Migrasjonen er kjørt av hver eneste test — `conftest` bygger
-basen med `alembic upgrade head`, ikke `create_all`. Drift-testen mot Postgres
-kjøres bare i CI.
+basen med `alembic upgrade head`, ikke `create_all`.
+
+**Verifisert i CI og produksjon** (commit `b1d0caf`):
+
+- `CI` `52996617534` → success. `pytest (SQLite)` 275 passed / 1 skipped,
+  **`pytest (Postgres)` 276 passed og ingen skipped** — altså kjørte
+  `test_migrations.py`, og modellen og migrasjonen er i takt på den dialekten
+  der kolonnen faktisk blir `JSONB`. Det var den ene delen som ikke lot seg
+  kjøre lokalt (ingen Postgres, ingen docker).
+- Nytt steg `Laasen er i takt med kravfila` → «Laasene er i takt med
+  requirements*.txt.»
+- `Deploy backend` `52996617355` → success, og
+  `release_command: alembic upgrade head` → «completed successfully». Det er
+  dette som sier at `d7b3e9a15c42` er kjørt mot produksjonsbasen; feiler den,
+  stanses deployen og den gamle versjonen blir stående (`fly.toml` §deploy).
+- `GET /health` → 200, `database ok`, `bilder r2`.
+
+**Det dette ikke beviser:** at en donasjon *med* `gate_summary` går gjennom i
+produksjon. Den eneste måten å vise det på er å sende en, og da ligger det en
+oppdiktet rad i nettopp den tabellen ÅP-K1 skal måles på, pluss et
+søppelobjekt i den betalte bucketen. Veien er dekket av 14 tester mot samme
+kode; første ekte donasjon fra en klient er bekreftelsen, og den kommer når UI
+begynner å sende feltet.
 
 ## 2026-08-23
 

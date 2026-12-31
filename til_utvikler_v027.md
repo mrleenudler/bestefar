@@ -927,3 +927,89 @@ utløser en produksjonsutrulling. Begge commitene mine i denne runden gjorde det
 (den siste rørte bare `CHANGELOG.md`). Ufarlig — `needs: test` står foran, og
 `app/` var bit for bit uendret — men stifilteret burde snevres inn til kode. Jeg
 har ikke rørt det; det står som siste punkt i den lukkede ÅP-B15.
+
+---
+
+# BACKEND — `gate_summary` er ute i produksjon (B-57), og lås-sjekken står
+
+**Begge er deployet og grønne.** `CI` `52996617534` og `Deploy backend`
+`52996617355`, begge success; `release_command: alembic upgrade head` →
+«completed successfully», så migrasjonen er kjørt mot produksjonsbasen;
+`GET /health` → 200 med `database ok` og `bilder r2`.
+
+## Feltet er klart til å brukes
+
+`POST /v1/failed-analyses` tar nå imot `gate_summary` som valgfritt
+multipart-felt — JSON-objekt sendt som tekst, maks 2 KB:
+
+```json
+{"frames": 42, "duration_ms": 7000,
+ "blocked": {"sharpness": 12, "clip_lo": 0, "clip_hi": 0, "coverage": 3,
+             "screen_width": 1, "bull_width": 0, "glare": 40,
+             "ring_evidence": 2, "edge_cut": 0, "stable": 5}}
+```
+
+Full beskrivelse i `backend/KONTRAKT.md` §3. **Klienten sender ingenting ennå** —
+jeg har meldt det som issue med label `ui`, ikke rørt noe under `android/`.
+
+## Én ting UI må vite før de kobler på, og den er viktig
+
+**En ny port må finnes på serveren FØR klienten begynner å sende den.** Ukjente
+nøkler gir 422, 422 er ikke `retryable`, og da er donasjonen tapt — altså
+nøyaktig de donasjonene den nye porten handler om. Dette er samme regel og samme
+grunn som for `capture_trigger`-enumet, og den står nå tre steder (kontrakten,
+modul-docstringen og B-57).
+
+Det er også svaret på hvorfor jeg holdt meg til de ti portnavnene du oppga og
+ikke la til flere på eget initiativ: de ti er del-portene som hver for seg kan
+stoppe en frame, verifisert mot `GateBadges.kt` og `strings.xml`. De sammensatte
+dommene (`quality`, `capture`, og de to visningene fra v0.38) er utelatt fordi de
+er avledet av de ti — tar vi dem inn, teller vi samme frame to ganger.
+
+## To valg jeg tok innenfor bestillingen
+
+1. **En port som ikke nevnes, lagres ikke — heller ikke som `0`.** «Porten
+   stoppet null frames» og «denne klienten teller ikke porten» er to ulike
+   målinger, og ÅP-K1 skal hvile på dem. En default på 0 ville gjort den andre
+   om til den første uten at noen kunne se det. Sender klienten `{"glare": 0}`
+   er det en ekte null, og den lagres. Samme invariant som NULL på
+   `capture_trigger`.
+2. **`frames` og `duration_ms` er påkrevd når feltet først sendes.** De er
+   nevnerne — «glare stoppet 40 frames» betyr ulike ting ved 42 og ved 400 — og
+   et sammendrag uten dem ville ligget i basen og sett ut som en måling.
+
+Og én ting jeg bevisst *ikke* validerer: at en portteller er ≤ `frames`. Jeg vet
+ikke om klienten teller en frame som felles av to porter i begge, og en
+avvisning der ville vært 422 på min antakelse. Står i KONTRAKT §9 som kjent
+unøyaktighet.
+
+## Lås-sjekken
+
+Steget heter `Laasen er i takt med kravfila` og står **før** installasjonen.
+Kjørte grønt: «Laasene er i takt med requirements*.txt.»
+
+Det ene som måtte være riktig: **den kjører uten `--upgrade`**. uv beholder
+eksisterende pins som preferanser, så en ny utgivelse oppstrøms gir ingen falsk
+rød. Med `--upgrade` hadde sjekken vært issue #18 om igjen under et nytt navn —
+rød hver gang noen slapp en ny versjon. Verifisert begge veier før innsjekk: en
+nedsatt `fastapi`-pin ble stående ved rekompilering, og `orjson` lagt til i en
+kopi av kravfila dukket opp som avvik. `uv` er pinnet til 0.11.6 i jobben.
+
+## Et funn, ikke et krav
+
+`failed_analyses.metadata_json` er **død**: ingen skriver og ingen leser i hele
+kodebasen, to `grep`-treff og begge er definisjonen. Den har ligget
+`NOT NULL DEFAULT {}` siden det initielle skjemaet. Jeg oppdaget den fordi den
+var det åpenbare stedet å legge `gate_summary` uten migrasjon — og lot være,
+fordi en navnløs JSON-sekk gjør målingen uspørbar og gir feltet en levetid ingen
+kan se. Ført opp i `BESLUTNINGER.md` under valg uten dokumentert begrunnelse.
+Den bør enten få et formål eller droppes, men det er din avgjørelse og ikke noe
+jeg har gjort noe med.
+
+## Det jeg ikke kunne verifisere
+
+At en donasjon *med* feltet går gjennom i produksjon. Eneste måte å vise det på
+er å sende en, og da ligger det en oppdiktet rad i nettopp den tabellen ÅP-K1
+skal måles på, pluss et søppelobjekt i den betalte bucketen. Veien er dekket av
+14 nye tester mot samme kode (47 i fila, 275 i suiten, 276 på Postgres).
+Bekreftelsen kommer med første ekte donasjon fra klienten.
