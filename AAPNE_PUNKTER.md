@@ -694,6 +694,50 @@ uten at noe er valgt:
 Konklusjonen som *ikke* er trukket: hvilken mekanisme. Den er fortsatt det
 åpne i dette punktet, og bør avgjøres én gang for begge.
 
+### ÅP-B15 — Ingen avhengighet har øvre grense, så CI måler også oppstrøm · label `backend`
+
+Alle linjer i `backend/requirements.txt` er `>=` uten tak, og både CI og
+`Dockerfile` installerer med en bar `pip install -r`. Hver kjøring henter derfor
+det som finnes den dagen, og to kjøringer av samme commit er ikke samme miljø.
+
+**Det har slått ut én gang allerede** (issue #18, 2026-12-30): drift-sjekken mot
+`contracts/openapi.json` ble rød fordi fastapi gikk 0.141 → 0.170 og begynte å
+skrive `"format": "binary"` på et felt. Ingen hadde rørt backend-kode. Fordi
+`main` ikke hadde hatt en kjøring siden 2026-11-14, festet feilen seg til
+commiten som tilfeldigvis pushet etterpå — en som bare endret `README.md` — og
+en rød `main` blokkerer alle tre områdene (rot-`CLAUDE.md` §6). Regenereringen
+gjorde CI grønn, men fjernet ikke mekanismen.
+
+**To ting dette gjelder, og de har ulik alvorlighetsgrad:**
+
+- **Drift-sjekken** skal måle at noen endret en rute uten å regenerere
+  kontrakten. Så lenge versjonene flyter, måler den *også* oppstrøms-utgivelser,
+  og de to utfallene ser helt like ut i loggen. En sjekk som kan bli rød uten at
+  noen har gjort noe galt, blir før eller siden lest som støy — og da fanger den
+  ikke den ekte driften heller. Dette er en arbeidsflytkostnad.
+- **`Dockerfile` installerer samme vei** (`requirements.txt`, ingen lockfil), så
+  produksjonsimaget får det som var nyest da imaget ble bygget. Det er ikke
+  nødvendigvis det settet CI testet, og vi har ingen måte å si hvilket sett som
+  faktisk kjører i Fly. Dette er den som kan gjøre skade; den over er bare
+  irriterende.
+
+**Vurderingen, og hvorfor den ikke ble satt i verk i samme runde:** en lockfil
+for CI *og* image treffer begge punktene, mens øvre grenser i
+`requirements.txt` bare demper det første og må flyttes for hånd ved hver
+oppgradering. Lockfil er derfor retningen. Men valget har en kostnad som må
+tas med vilje: sikkerhetsoppdateringer slutter å komme av seg selv, og det må
+finnes en rutine som løfter låsen — ellers bytter vi en synlig irritasjon mot
+en usynlig etterslep. Verktøyet er heller ikke gitt (`pip freeze`,
+`pip-compile`, `uv lock`), og `psycopg[binary]`/`cryptography` er
+plattformavhengige hjul: en lockfil laget på Windows er ikke uten videre
+installerbar på `python:3.12-slim`. Den må derfor lages i Linux-miljøet, ikke i
+utviklerens venv.
+
+Åpent: om vi vil ha låsen, og i så fall hvem som løfter den og hvor ofte.
+Mellomløsningen hvis svaret drøyer, er å la CI kjøre drift-sjekken ukentlig på
+`main` (`schedule:`), slik at en oppstrøms-endring viser seg som sin egen røde
+kjøring i stedet for å feste seg til neste commit.
+
 ### ~~ÅP-U12 — Klienten bygges ikke av noen automatikk~~ · **LUKKET 2026-08-08**
 
 Android-jobben kjører nå. `if: false` er fjernet, SDK-nedlastingen er kablet

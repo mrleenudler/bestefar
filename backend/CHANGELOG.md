@@ -20,6 +20,28 @@ Nyeste først. Datoene er de som sto i spec-notatene.
 
 ---
 
+## 2026-12-31
+
+**`contracts/openapi.json` regenerert — ingen kodeendring** (issue #18). CI var
+rød på `main` fra 2026-12-30. Drift-sjekken feilet fordi FastAPI har kommet i ny
+versjon, ikke fordi en rute eller en modell er endret: fila ble generert
+2026-11-14 under fastapi 0.141.1, og CI installerer uten øvre grense.
+
+Hele avviket er én linje — `"format": "binary"` på `image`-feltet i
+multipart-skjemaet til `POST /v1/failed-analyses`. Feltet var allerede
+`"type": "string"` med `contentMediaType: application/octet-stream`; FastAPI
+skriver nå i tillegg `format`, som OpenAPI 3.1 regner som en merknad uten
+betydning for validering. **Opplastingen er uendret** — samme feltnavn, samme
+innhold på tråden.
+
+Verifisert: `backend\.venv` oppgradert til fastapi 0.170.8 / pydantic 2.14.4 /
+starlette 1.11.2 (samme versjoner som CI så), `tools/gen_openapi.py --check`
+svarer «i takt med koden», og `pytest backend\tests -q` gir 261 passed,
+1 skipped på SQLite. Postgres-løpet kjøres bare i CI.
+
+At en oppstrøms-utgivelse kan gjøre drift-sjekken rød uten at noen har rørt
+koden, er ikke rettet her — se ÅP-B15.
+
 ## 2026-08-23
 
 **§4 — `/.well-known/assetlinks.json`** (B-55). Android App Links-erklæringen

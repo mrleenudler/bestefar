@@ -118,6 +118,7 @@
           },
           "image": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Image",
             "type": "string"
           },
