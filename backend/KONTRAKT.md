@@ -186,6 +186,7 @@ dem som grunnlag for å endre rutene.
 | `capture_trigger` | enum? | `auto` \| `timeout`, **valgfri — utelatt betyr «ikke oppgitt»** |
 | `detected_scores` | JSON-liste som streng | standard `""` |
 | `ocr_scores` | JSON-liste som streng | standard `""` |
+| `gate_summary` | JSON-objekt som streng | **valgfri**, maks 2 KB, ukjente nøkler ⇒ 422 |
 | `image` | fil | påkrevd |
 
 **Merk at feltnavnene *ikke* er identiske med sidecar-JSON-ens nøkler:** sidecar
@@ -220,6 +221,42 @@ sidecarens `v` sendes ikke. Kartleggingen skjer i klienten (`Sync.kt`).
     422, og 422 er ikke `retryable`. **Nye verdier rulles derfor ut på serveren
     før klienten begynner å sende dem** — motsatt rekkefølge kaster nettopp de
     donasjonene den nye verdien handler om.
+- **`gate_summary` — port-sammendraget fra auto-capture** (B-57). Valgfritt
+  JSON-objekt sendt som tekst, maks **2 KB** målt på råteksten:
+
+  ```json
+  {"frames": 42, "duration_ms": 7000,
+   "blocked": {"sharpness": 12, "clip_lo": 0, "clip_hi": 0, "coverage": 3,
+               "screen_width": 1, "bull_width": 0, "glare": 40,
+               "ring_evidence": 2, "edge_cut": 0, "stable": 5}}
+  ```
+
+  - `blocked` er **antall frames hver port stoppet**, ikke en dom. De ti
+    navnene er de del-portene som hver for seg kan stoppe en frame; sammensatte
+    dommer (`quality`, `capture`) hører ikke hjemme her — de er avledet av de ti
+    og ville vært dobbelttelling.
+  - **`frames` og `duration_ms` er påkrevd når feltet først sendes.** De er
+    nevnerne: «glare stoppet 40 frames» betyr ulike ting ved 42 og ved 400. Et
+    sammendrag uten dem ⇒ 422.
+  - **`blocked` er valgfri, og hver port i den er valgfri.** En port du ikke
+    nevner, lagres ikke — heller ikke som `0`. «Porten stoppet null frames» og
+    «denne klienten teller ikke porten» er to ulike målinger, og ÅP-K1 skal
+    hvile på dem. Sender du `{"glare": 0}`, er det en ekte null og den lagres.
+  - **Alle tall må være ≥ 0.** Negativt ⇒ 422.
+  - **Ukjente nøkler avvises med 422** — både på rotnivå og inne i `blocked`.
+    Navnet på den ukjente nøkkelen står i svaret.
+  - **Derfor, og dette er den viktige:** 422 er ikke `retryable`, så en ny port
+    må **finnes på serveren før klienten begynner å sende den**. Motsatt
+    rekkefølge kaster nettopp de donasjonene den nye porten handler om. Samme
+    regel og samme grunn som for `capture_trigger`-enumet over. Trenger du en
+    ny port, meld issue med label `backend` — den er utrullet samme runde.
+  - **Utelatt felt lagres som NULL**, og en eldre klient som ikke kjenner feltet
+    virker uendret.
+  - **Et ugyldig sammendrag koster hele donasjonen**, også bildet. Det følger av
+    at avvisningen er 422 på hele forespørselen. Vurdert og valgt slik fordi
+    formen er avtalt og en klient som sender feil form vil sende feil form igjen
+    — men det er grunnen til at feltet er valgfritt og at regelen over om
+    rekkefølge er absolutt. Se §9.
 - **Endepunktet krever ikke innlogging.** Donasjonen henger på
   bildedelings-samtykket, ikke på konto.
 - Ugyldig JSON i poengfeltene ⇒ 422. Bilde over `MAX_UPLOAD_BYTES` (8 MB) ⇒ 413.
@@ -600,3 +637,12 @@ hele tatt.
   Men `"r2"` betyr bare at oppsettet ikke kan være feil på en måte vi ser uten
   å spørre Cloudflare — at en opplasting faktisk lykkes, svarer bare
   `tools/r2_check.py` på.
+- **`gate_summary` valideres på form, ikke på sammenheng** (B-57). Vi sjekker
+  navn, type og at tallene er ≥ 0. Vi sjekker **ikke** at en portteller er
+  ≤ `frames`, selv om en port umulig kan ha stoppet flere frames enn det fantes.
+  Grunnen er at vi ikke vet sikkert hvordan klienten teller — om en frame som
+  felles av to porter telles i begge — og en avvisning her ville vært 422 på en
+  antakelse, altså tapt donasjon for noe som kanskje er riktig. Tallene må derfor
+  leses med forbehold: et sammendrag kan være internt inkonsistent uten at
+  mottaket sier fra. Oppdages det i materialet, er det klienten som skal rettes,
+  ikke valideringen som skal strammes.

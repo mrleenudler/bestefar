@@ -1338,16 +1338,101 @@ etterslep, og etterslepet forfaller i stillhet. Dette er samme form som
 §7.3): en advarsel i en kommentar er ikke et tiltak, og en frist uten en eier er
 ikke en frist.
 
-**Kjent luke:** ingenting i CI sjekker at låsen er i takt med `requirements.txt`.
-`uv pip compile` har ingen `--check` (uv 0.11.6), så en slik sjekk ville krevd uv
-i CI-jobben. Det som delvis dekker luken, er at CI installerer fra låsen:
-`Roekt-test import` faller hvis en pakke er lagt til i `.txt`, brukt ved import
-og glemt i låsen. En pakke som først brukes i en sjelden kodesti, fanges ikke.
+**Luken som sto åpen, ble lukket samme dag** (eiers instruks). Ingenting sjekket
+at låsen var i takt med `requirements.txt`, så en pakke lagt til i kravfila og
+glemt i låsen ville manglet i produksjon uten at noe sa fra. `uv pip compile`
+har ingen `--check`, så sjekken ble «kompiler til samme sti og se om fila endret
+seg» — samme form som kontraktsjekken, og den står *før* installasjonen slik at
+en utdatert lås faller før vi installerer fra den.
+
+**Det avgjørende valget i den sjekken er at den kjører uten `--upgrade`.** uv
+beholder eksisterende pins som preferanser når utdatafila finnes, så en ny
+utgivelse oppstrøms endrer ingenting. Med `--upgrade` ville sjekken blitt rød
+hver gang noen slapp en ny versjon — altså nøyaktig issue #18 om igjen, bare med
+et annet navn og en ny mekanisme å mistenke. Verifisert begge veier før den ble
+sjekket inn: en nedsatt `fastapi`-pin ble stående ved rekompilering (ingen falsk
+positiv fra oppstrøm), og en pakke lagt til i kravfila dukket opp som avvik
+(ekte positiv). Det ville vært billig å skrive sjekken feil her, og feilen ville
+sett ut som nettopp den tilstanden låsen skulle fjerne.
+
+At den kompilerer til **samme sti** er ikke kosmetikk: headeren gjengir
+kommandoen inkludert `-o`, så en annen sti gir et avvik i headeren mens pinnene
+er identiske.
 
 *Kilde: issue #18; ÅP-B15; `requirements.lock`-headerne; `backend/CLAUDE.md`
 («Avhengigheter»). Verifisert 2026-12-31: alle 37 pinnede pakker finnes som hjul
 for målplattformen (`uv pip install --dry-run --only-binary :all:`), så
 `python:3.12-slim` trenger ingen kompilator.*
+
+---
+
+## B-57 `gate_summary`: strengt skjema, men valgfrie portnavn
+
+**Bygget 2026-12-31 på eiers bestilling.** Nytt valgfritt multipart-felt på
+`POST /v1/failed-analyses`, lagret i en nullable JSONB-kolonne (migrasjon
+`d7b3e9a15c42`).
+
+En avvist scan sa før bare *at* den ble avvist (`status_code`), ikke hvilken
+port som stoppet den eller hvor lenge den prøvde. Det er det ÅP-K1 mangler for å
+kunne kalibrere tersklene på ekte materiale: en terskel som avviser riktig i ni
+av ti tilfeller og en som avviser alt, ser like ut fra `status_code` alene.
+
+**JSONB og ikke JSON.** De tre eldre JSON-kolonnene på tabellen leses alltid i
+sin helhet. Denne skal spørres på per port
+(`gate_summary->'blocked'->>'glare'`), og der er JSONB forskjellen på en indeks
+og en full gjennomlesning. Varianten gir `JSON` på SQLite, som ikke har JSONB, og
+migrasjonen skriver ut nøyaktig samme konstruksjon som modellen, slik at
+`test_migrations.py` ikke finner drift.
+
+**Forkastet: `metadata_json`.** Kolonnen finnes allerede på tabellen, er en
+utypet `dict`, og hadde vært et sted å legge dette uten migrasjon. Den har
+**ingen skriver og ingen leser i hele kodebasen** — den har ligget tom siden
+`d21e5f8ac782`. Å putte den første ekte bruken i en navnløs sekk ville gjort
+målingen uspørbar og gitt feltet en levetid ingen kunne se. En egen kolonne med
+et navn er det ÅP-K1 kan hvile på. (At `metadata_json` er død, er et eget funn —
+se listen nedenfor.)
+
+**Tre valg i valideringen, og det midterste er det som koster noe:**
+
+1. **`frames` og `duration_ms` er påkrevd når feltet først sendes.** De er
+   nevnerne. «Glare stoppet 40 frames» betyr ulike ting ved 42 og ved 400, og et
+   sammendrag uten dem ville ligget i basen og sett ut som en måling.
+2. **Hver port i `blocked` er valgfri, og en port som ikke nevnes lagres ikke —
+   heller ikke som `0`.** Dette er samme invariant som NULL på `capture_trigger`
+   (B-53): «porten stoppet null frames» og «denne klienten teller ikke porten»
+   er to ulike målinger. En default på 0 ville gjort den andre om til den første
+   uten at noen kunne se det, og det er nettopp tallene ÅP-K1 skal hvile på.
+   Derfor `model_dump(exclude_none=True)` — det som lagres, er det som ble sendt.
+3. **Ukjente nøkler avvises med 422**, på rotnivå og inne i `blocked`, etter
+   bestilling.
+
+**Prisen for punkt 3, sagt rett ut:** 422 er ikke `retryable`, så et ugyldig
+sammendrag koster hele donasjonen — også bildet. **Følgen er at en ny port må
+finnes på serveren før klienten begynner å sende den.** Rulles det ut motsatt
+vei, kastes nettopp de donasjonene den nye porten handler om. Dette er ikke en ny
+regel: det er den samme som allerede gjelder `capture_trigger`-enumet, av samme
+grunn, og den står i KONTRAKT.md §3 begge steder.
+
+Alternativet — ta imot donasjonen og droppe det ukjente feltet stille — ble
+ikke valgt fordi eier ba om avvisning, og fordi et stille droppet felt er den
+feilklassen rot-`CLAUDE.md` §7.3 advarer mest mot: begge parter ser suksess og
+opplysningen er borte. Men valget er bare forsvarlig så lenge
+utrullingsrekkefølgen holdes, og derfor står den regelen tre steder.
+
+**Vi validerer form, ikke sammenheng.** En portteller sjekkes ikke mot `frames`,
+selv om en port umulig kan ha stoppet flere frames enn det fantes. Vi vet ikke
+sikkert hvordan klienten teller en frame som felles av to porter, og en
+avvisning her ville vært 422 på en antakelse — altså tapt donasjon for noe som
+kanskje er riktig. Konsekvensen er at et sammendrag kan være internt
+inkonsistent uten at mottaket sier fra; det står i KONTRAKT.md §9.
+
+*Kilde: eiers bestilling 2026-12-31; `routers/failed_analyses.py`
+(`_gate_summary`, `_PortSammendrag`); `migrations/versions/d7b3e9a15c42_*.py`;
+`tests/test_failed_analyses.py` (14 nye tester). De ti portnavnene er de
+del-portene i klientens auto-capture som hver for seg kan stoppe en frame —
+verifisert mot `android/.../GateBadges.kt` og `strings.xml`; de sammensatte
+dommene (`quality`, `capture`, og de to visningene fra v0.38) er utelatt fordi de
+er avledet av de ti.*
 
 ---
 
@@ -1368,3 +1453,4 @@ fra dokumentasjonen, og de bør ikke endres på gjetning heller.
 | Synkron utsending av push, inne i forespørselen | `services/push.py` | At det er et valg framgår av `PUSH_BUDGET_SECONDS`, men begrunnelsen for å ikke bruke en bakgrunnstråd står ikke i koden eller speccen. |
 | Pseudonymet avkortes til 160 bit | `services/pseudonym.py` | «160 bit er rikelig» er en påstand, ikke en begrunnelse for avkortingen framfor full digest. |
 | `app_store_url` peker på Play-siden | `config.py` | Markert som midlertidig («iOS er ikke publisert ennå»), men ingen beslutning om hva den skal peke på i mellomtiden for faktiske iOS-brukere. |
+| `failed_analyses.metadata_json` | `models/ops.py`, `d21e5f8ac782` | **Kolonnen er død.** Ingen skriver og ingen leser i hele kodebasen — `grep` gir to treff, begge definisjonen. Den har ligget `NOT NULL DEFAULT {}` siden det initielle skjemaet, og ingen vet hva den var tiltenkt. Oppdaget 2026-12-31 da `gate_summary` ble vurdert lagt i den (B-57). Enten skal den ha et dokumentert formål eller droppes; å la en navnløs JSON-sekk stå på en tabell er en invitasjon til å legge neste måling der i stedet for i en kolonne med navn. |

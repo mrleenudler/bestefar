@@ -81,15 +81,27 @@ Fire ting som ikke er valgfrie:
 
 ### Når du endrer `requirements*.txt`
 
-Legger du til eller fjerner en pakke, **recompile i samme commit**. Ingenting i
-CI sjekker at låsen er i takt med kravfila — `uv pip compile` har ingen
-`--check`, så en slik sjekk ville krevd uv i CI-jobben. Den finnes ikke i dag,
-og det er en kjent luke.
+Legger du til eller fjerner en pakke, **recompile i samme commit** — og CI
+sjekker det nå. Steget heter `Laasen er i takt med kravfila` og står *før*
+installasjonen, så en utdatert lås faller før vi installerer fra den.
 
-Det som *delvis* dekker den, er at CI og deploy installerer fra låsen: en pakke
-du har lagt til i `.txt` og brukt i koden, men glemt å kompilere inn, mangler da
-i miljøet og `Roekt-test import`-steget faller. Det fanger en manglende pakke
-som brukes ved import. Det fanger ikke en som først brukes i en sjelden kodesti.
+Sjekken er «kompiler til samme sti og se om fila endret seg», siden
+`uv pip compile` ikke har noen `--check`. To ting ved den er verdt å kjenne:
+
+- **Den kjører uten `--upgrade`, og det er hele forutsetningen.** uv beholder
+  eksisterende pins som preferanser når utdatafila finnes — verifisert ved at en
+  nedsatt `fastapi`-pin ble stående i stedet for å bli løftet. En ny utgivelse
+  oppstrøms endrer derfor ingenting. **Med `--upgrade` ville sjekken blitt rød
+  hver gang noen slapp en ny versjon** — altså issue #18 om igjen under et annet
+  navn. Rør ikke det flagget.
+- **Den kompilerer til samme sti som fila ligger på.** Headeren gjengir
+  kommandoen inkludert `-o`, så kompilerer du til en annen sti, spriker headeren
+  og ikke pinnene. Det er også grunnen til at rutinekommandoene over må skrives
+  nøyaktig som de står.
+
+`uv` er pinnet til 0.11.6 i jobben. En nyere uv kan endre formateringen av
+annotasjonene og gi et avvik som ikke handler om avhengighetene; løfter du uv
+lokalt, løft den i `ci.yml` i samme commit.
 
 ## Hvor tingene står
 

@@ -95,8 +95,47 @@ ikke antakelsen:
 Det `/health` **ikke** beviser, er at det er den nye låsen som svarer — gammel og
 ny kode gir samme svar her. Den påstanden hviler på byggloggen over.
 
-**Kjent luke:** ingenting i CI sjekker at låsen er i takt med `requirements.txt`
-— `uv pip compile` har ingen `--check`. Se B-56.
+**Lås-sjekken kom i en oppfølgingscommit samme dag**, etter eiers instruks. CI
+har nå steget `Laasen er i takt med kravfila` foran installasjonen: låsene
+kompileres til samme sti og avvik feiler jobben. Den kjører **uten
+`--upgrade`** — uv beholder eksisterende pins som preferanser, så en
+oppstrøms-utgivelse gir ingen falsk rød. Med `--upgrade` ville sjekken vært
+issue #18 om igjen under et nytt navn. Verifisert begge veier: nedsatt
+`fastapi`-pin ble stående (ingen falsk positiv), og en pakke lagt til i kravfila
+dukket opp som avvik (ekte positiv). `uv` er pinnet til 0.11.6 i jobben.
+
+---
+
+**`gate_summary` på `POST /v1/failed-analyses`** (B-57, migrasjon
+`d7b3e9a15c42`). Nytt valgfritt multipart-felt: port-sammendraget fra
+auto-capture — hvor mange frames hver av de ti del-portene stoppet, med `frames`
+og `duration_ms` som nevnere. Lagres i en nullable **JSONB**-kolonne (`JSON` på
+SQLite via variant).
+
+Bakgrunnen er at en avvist scan før bare sa *at* den ble avvist
+(`status_code`), ikke hvilken port som stoppet den. Fra `status_code` alene ser
+en terskel som avviser riktig i ni av ti tilfeller lik ut som en som avviser alt
+— og det er forskjellen ÅP-K1 skal måle.
+
+Valideringen er streng på form: ukjente nøkler ⇒ 422 på rotnivå *og* inne i
+`blocked`, maks 2 KB målt på råteksten, alle tall ≥ 0, og `frames`/`duration_ms`
+påkrevd når feltet først sendes. **En port som ikke nevnes, lagres ikke — heller
+ikke som `0`**; «porten stoppet null frames» og «klienten teller ikke porten» er
+to ulike målinger, samme invariant som NULL på `capture_trigger`.
+
+**Konsekvens som angår klienten:** 422 er ikke `retryable`, så en ny port må
+finnes på serveren **før** klienten begynner å sende den — ellers kastes nettopp
+de donasjonene porten handler om. Samme regel som for `capture_trigger`-enumet.
+Står i KONTRAKT.md §3.
+
+Gammel klient uten feltet er uendret: utelatt ⇒ NULL, 201 som før. Egen test.
+
+Verifisert før commit: `pytest backend\tests\test_failed_analyses.py -q` → 47
+passed (14 nye), hele suiten → 275 passed, 1 skipped på SQLite (261 før);
+`gen_openapi.py --check` → i takt; kolonnen kompilerer til `JSONB` på Postgres og
+`JSON` på SQLite. Migrasjonen er kjørt av hver eneste test — `conftest` bygger
+basen med `alembic upgrade head`, ikke `create_all`. Drift-testen mot Postgres
+kjøres bare i CI.
 
 ## 2026-08-23
 

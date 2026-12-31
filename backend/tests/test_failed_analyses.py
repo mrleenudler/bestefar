@@ -360,6 +360,157 @@ def test_ukjent_tag_gir_422(client):
     assert _send(client, felt={"tag": "noe_annet"}).status_code == 422
 
 
+# --- gate_summary: hvilken port som stoppet scannen (B-57) ----------------
+#
+# Formen er avtalt og validert, og avvisning er 422 - altsaa IKKE `retryable`.
+# Det er grunnen til at «ukjent noekkel» har to tester og ikke én: en ny port
+# som rulles ut i klienten foer den finnes her, kaster nettopp de donasjonene
+# porten handler om.
+
+GATE_OK = ('{"frames": 42, "duration_ms": 7000, "blocked": '
+           '{"sharpness": 12, "clip_lo": 0, "clip_hi": 0, "coverage": 3, '
+           '"screen_width": 1, "bull_width": 0, "glare": 40, '
+           '"ring_evidence": 2, "edge_cut": 0, "stable": 5}}')
+
+
+def test_gate_summary_lagres(client, session, r2):
+    """Gyldig sammendrag naar basen i den formen klienten sendte det."""
+    import json as _json
+
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"gate_summary": GATE_OK})
+    assert r.status_code == 201, r.text
+
+    lagret = session.get(FailedAnalysis, r.json()["id"]).gate_summary
+    assert lagret == _json.loads(GATE_OK)
+
+
+def test_uten_gate_summary_er_den_null(client, session, r2):
+    """
+    Krav 3: en gammel klient som ikke kjenner feltet skal virke uendret.
+    NULL betyr «sendte det ikke» - ikke et tomt sammendrag.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client)
+    assert r.status_code == 201, r.text
+    assert session.get(FailedAnalysis, r.json()["id"]).gate_summary is None
+
+
+def test_gate_summary_over_2kb_gir_422(client, r2):
+    """
+    Grensen gaar paa raateksten. Fyllet ligger i en gyldig noekkel, saa det er
+    stoerrelsen som avviser og ikke skjemaet - ellers ville testen kunne passere
+    av feil grunn.
+    """
+    # Etterfylt med mellomrom: kroppen er bade gyldig JSON og gyldig skjema, saa
+    # det ER stoerrelsen som avviser den. Et stort tall ville ogsaa blitt
+    # avvist, men da uten aa vise hvilken sjekk som gjorde det.
+    stort = '{"frames": 42, "duration_ms": 7000}' + " " * 2048
+    assert len(stort.encode()) > 2048
+    assert _send(client, felt={"gate_summary": stort}).status_code == 422
+
+    # Samme kropp uten fyllet gaar gjennom - ellers beviser testen ingenting.
+    assert _send(client, felt={"gate_summary": stort.strip()}).status_code == 201
+
+
+def test_ukjent_noekkel_i_gate_summary_gir_422(client, r2):
+    felt = {"gate_summary": '{"frames": 1, "duration_ms": 2, "nyport": 3}'}
+    r = _send(client, felt=felt)
+    assert r.status_code == 422
+    # Navnet skal staa i svaret: uten det maa klientutvikleren gjette hvilken
+    # av noeklene som var feil.
+    assert "nyport" in r.text
+
+
+def test_ukjent_port_inne_i_blocked_gir_422(client, r2):
+    """
+    Den som faktisk kommer til aa skje: en ny port legges til i klienten foer
+    den finnes her. `extra="forbid"` maa gjelde det indre objektet ogsaa - uten
+    det hadde ukjente portnavn gaatt rett i basen.
+    """
+    felt = {"gate_summary":
+            '{"frames": 1, "duration_ms": 2, "blocked": {"nyport": 3}}'}
+    r = _send(client, felt=felt)
+    assert r.status_code == 422
+    assert "nyport" in r.text
+
+
+def test_ugyldig_json_i_gate_summary_gir_422(client, r2):
+    assert _send(client,
+                 felt={"gate_summary": "{ikke json"}).status_code == 422
+
+
+def test_gate_summary_som_ikke_er_objekt_gir_422(client, r2):
+    """En JSON-liste er gyldig JSON, men ikke et sammendrag."""
+    assert _send(client, felt={"gate_summary": "[1, 2]"}).status_code == 422
+
+
+@pytest.mark.parametrize("kropp, hvorfor", [
+    ('{"duration_ms": 7000}', "frames mangler"),
+    ('{"frames": 42}', "duration_ms mangler"),
+    ('{"frames": -1, "duration_ms": 7000}', "negativt antall frames"),
+    ('{"frames": 42, "duration_ms": 7000, "blocked": {"glare": -1}}',
+     "negativ portteller"),
+])
+def test_gate_summary_uten_naevnere_eller_med_negative_tall_gir_422(
+        client, r2, kropp, hvorfor):
+    """
+    `frames` og `duration_ms` er naevnerne: «glare stoppet 40 frames» betyr
+    ulike ting ved 42 og ved 400. Et sammendrag uten dem ville ligget i basen og
+    sett ut som en maaling.
+    """
+    assert _send(client, felt={"gate_summary": kropp}).status_code == 422, hvorfor
+
+
+def test_port_som_mangler_lagres_ikke_som_null(client, session, r2):
+    """
+    Invarianten bak `exclude_none`: en port klienten ikke nevnte, skal ikke
+    ligge i basen i det hele tatt. «Porten stoppet null frames» og «denne
+    klienten teller ikke porten» er to ulike maalinger, og AAP-K1 skal hvile paa
+    dem. Lagres det manglende som 0 eller null, er de to ikke til aa skille.
+    """
+    from app.models import FailedAnalysis
+
+    felt = {"gate_summary":
+            '{"frames": 9, "duration_ms": 300, "blocked": {"glare": 0}}'}
+    r = _send(client, felt=felt)
+    assert r.status_code == 201, r.text
+
+    lagret = session.get(FailedAnalysis, r.json()["id"]).gate_summary
+    # Den ene porten som ble nevnt staar, med sin ekte null...
+    assert lagret["blocked"] == {"glare": 0}
+    # ... og de ni andre finnes ikke som noekler.
+    assert "sharpness" not in lagret["blocked"]
+
+
+def test_gate_summary_uten_blocked_er_gyldig(client, session, r2):
+    """
+    En oekt der ingen port stoppet noe er et gyldig sammendrag. `blocked` er
+    valgfri, og fraværet skal ikke bli til et tomt objekt.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"gate_summary": '{"frames": 3, "duration_ms": 90}'})
+    assert r.status_code == 201, r.text
+    assert session.get(FailedAnalysis, r.json()["id"]).gate_summary == {
+        "frames": 3, "duration_ms": 90}
+
+
+def test_gate_summary_blokkerer_ikke_bildet(client, session, r2):
+    """
+    Sammendraget er tilleggsopplysning, ikke en forutsetning: en gyldig donasjon
+    med sammendrag skal lagre bildet paa noeyaktig samme maate som en uten.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"gate_summary": GATE_OK})
+    fa = session.get(FailedAnalysis, r.json()["id"])
+    assert fa.object_key in r2["lagret"]
+    assert r2["lagret"][fa.object_key][0] == JPEG
+
+
 # --- Signeringen ---------------------------------------------------------
 
 def test_kanonisk_forespoersel():

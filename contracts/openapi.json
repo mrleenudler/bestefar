@@ -116,6 +116,11 @@
             "title": "Detected Scores",
             "type": "string"
           },
+          "gate_summary": {
+            "default": "",
+            "title": "Gate Summary",
+            "type": "string"
+          },
           "image": {
             "contentMediaType": "application/octet-stream",
             "format": "binary",

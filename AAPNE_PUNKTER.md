@@ -711,12 +711,15 @@ commit, full testkjøring **og** `gen_openapi.py --check`, ved behov og minst é
 gang per kvartal. Fristen er en del av tiltaket — uten den er prisen for
 reproduserbarheten et usynlig etterslep på sikkerhetsoppdateringer.
 
-**To ting punktet ikke løste:**
+**Lås-sjekken kom samme dag** (eiers instruks, etter at punktet først ble lukket
+uten den). CI-steget `Laasen er i takt med kravfila` kompilerer låsene til samme
+sti og feiler på avvik, og står før installasjonen. Det avgjørende er at den
+kjører **uten `--upgrade`** — uv beholder eksisterende pins som preferanser, så
+oppstrøms-utgivelser gir ingen falsk rød. Med `--upgrade` ville sjekken vært
+issue #18 om igjen. Verifisert begge veier før innsjekk; se B-56.
 
-- Ingenting i CI sjekker at låsen er i takt med `requirements.txt`. `uv pip
-  compile` har ingen `--check` (uv 0.11.6), så sjekken ville krevd uv i
-  CI-jobben. Delvis dekket av at `Roekt-test import` faller hvis en pakke mangler
-  i låsen og brukes ved import.
+**Det punktet fortsatt ikke løste:**
+
 - `deploy-backend.yml` trigger på `backend/**`, så en ren dokumentasjonsendring
   utløser en produksjonsutrulling. Observert 2026-12-31 (`52982917722`, grønn).
   Ufarlig, men stifilteret burde snevres inn til kode. Ikke gjort; venter på at

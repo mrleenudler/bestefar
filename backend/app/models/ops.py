@@ -4,6 +4,7 @@ Drift: feilanalyse-innsending (§6) og melding til utvikler (§10).
 from datetime import datetime
 
 from sqlalchemy import JSON, Enum, Float, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, CaptureTrigger, FailedTag, utcnow
@@ -57,6 +58,20 @@ class FailedAnalysis(Base):
     detected_scores: Mapped[list] = mapped_column(JSON, default=list)
     ocr_scores: Mapped[list] = mapped_column(JSON, default=list)
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    # Port-sammendrag fra auto-capture: hvor mange frames hver port stoppet,
+    # pluss frames og varighet som naevnere. JSONB og ikke JSON - formen er
+    # avtalt og validert ved mottak, saa vi vil kunne spoerre paa enkeltporter
+    # (`gate_summary->'blocked'->>'glare'`) uten aa lese hele kolonnen. Paa
+    # SQLite finnes ikke JSONB; varianten gir JSON der.
+    #
+    # NULL betyr «klienten sendte det ikke», akkurat som `capture_trigger`.
+    # Det samme gjelder EN ENKELT port som mangler inne i `blocked`: den lagres
+    # ikke som 0. Forskjellen er ekte - «porten stoppet null frames» og «denne
+    # klienten teller ikke den porten» er to ulike maalinger, og AAP-K1 skal
+    # hvile paa dem.
+    gate_summary: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=True)
 
 
 class Feedback(Base):
