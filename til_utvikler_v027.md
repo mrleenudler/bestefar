@@ -855,3 +855,75 @@ issue eller linje i `musingsUI.txt` — og har ikke bygget den. Den hører hjemm
 UI, og funnet bak den (6 treff / 52 poeng på en tom skive) er det dyreste i hele
 runden. Si fra om den skal med i 0.38, så lager jeg issuet selv; jeg vil bare
 ikke bygge om resultatskjermen på en bestilling jeg ikke finner.
+
+---
+
+# BACKEND — låsen er innført (ÅP-B15 lukket, B-56)
+
+Alle fire stegene er gjort, og **CI og deploy er grønne**.
+
+| | |
+|---|---|
+| `CI` `52987992533` | success — alle tre jobbene |
+| `Deploy backend` `52987992469` | success — imaget bygget fra låsen |
+| `GET /health` | 200, `database ok`, `mailer resend`, `push fcm`, `escrow ok`, `bilder r2` |
+| `CI` `52989315633` + `Deploy` `52989315601` | success — oppfølgingscommiten |
+
+## Hva som ligger der nå
+
+`requirements.lock` (37 pakker) og `requirements-dev.lock` (samme lås + seks
+pytest-pakker), begge kompilert med `uv pip compile` for
+`x86_64-manylinux_2_28` / py3.12 og begge med generatorkommandoen som header.
+`ci.yml`, `deploy-backend.yml` og `Dockerfile` installerer fra låsen.
+`requirements*.txt` er fortsatt kravfila — med `>=` og begrunnelsene — og er det
+lokal utvikling installerer.
+
+**Dette må du vite som utvikler:** låsen kan ikke installeres i
+`backend\.venv` på Windows. `psycopg[binary]` og `cryptography` er
+plattformavhengige hjul, så låsen er Linux-only med vilje. Du fortsetter å
+installere `requirements-dev.txt` lokalt, og følgen er at ditt løp kan ha andre
+versjoner enn CI. **CI-kjøringen er fasiten.** Det står nå i både
+`backend/README.md` og `backend/CLAUDE.md`.
+
+## To ting jeg bestemte uten å spørre
+
+1. **Dev-låsen er kompilert med `-c requirements.lock`.** Uten den er de to
+   filene to uavhengige oppløsninger av samme krav og kan velge hver sin
+   `sqlalchemy` — da tester CI ett sett mens imaget installerer et annet. Det er
+   problemet låsen skulle fjerne, bare flyttet ett hakk innover der det er
+   vanskeligere å se. Dev-låsen er produksjonslåsen pluss pytest og fem
+   pytest-avhengigheter. Ingenting annet.
+2. **Rutinen fikk en frist, ikke en oppfordring** — minst kvartalsvis, slik du
+   ba om, og den står som en egen seksjon i `backend/CLAUDE.md` med
+   kontraktsjekken som eget punkt. Grunnen til at `gen_openapi.py --check` er
+   med i rutinen og ikke bare testkjøringen, er et funn fra denne runden: se
+   under.
+
+## Funnet som rettferdiggjør rutinepunktet
+
+Låsen valgte **fastapi 0.170.9**, mens kontrakten ble verifisert under 0.170.8
+tidligere i dag. Siden låsen er det CI faktisk installerer, kjørte jeg
+`gen_openapi.py --check` på nytt med 0.170.9 — fortsatt i takt, ingen ny
+regenerering nødvendig. Men det er nøyaktig slik issue #18 oppsto, én patch
+lenger ned, og det er grunnen til at et versjonsløft må innom kontraktsjekken og
+ikke bare testene.
+
+## Kjent luke, skrevet ned og ikke skjult
+
+Ingenting i CI sjekker at låsen er i takt med `requirements.txt`. `uv pip
+compile` har ingen `--check` (uv 0.11.6), så sjekken ville krevd uv i
+CI-jobben — mer enn du ba om, så jeg bygget den ikke. **Si fra om du vil ha
+den**, det er ca. fire linjer pluss et uv-oppsett.
+
+Det som delvis dekker luken: CI installerer fra låsen, så en pakke du har lagt
+til i `.txt`, brukt ved import og glemt å kompilere inn, får `Roekt-test
+import`-steget til å falle. En pakke som først brukes i en sjelden kodesti,
+fanges ikke.
+
+## Og den som fortsatt står
+
+`deploy-backend.yml` trigger på `backend/**`, så en ren dokumentasjonsendring
+utløser en produksjonsutrulling. Begge commitene mine i denne runden gjorde det
+(den siste rørte bare `CHANGELOG.md`). Ufarlig — `needs: test` står foran, og
+`app/` var bit for bit uendret — men stifilteret burde snevres inn til kode. Jeg
+har ikke rørt det; det står som siste punkt i den lukkede ÅP-B15.
