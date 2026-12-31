@@ -137,14 +137,122 @@ ikke punktet.** Tre endringer, alle målt mot `Testsett/`, ingen mot bane:
 3. Tersklene er fortsatt merket UKALIBRERT, og banemålingen dette punktet
    krever er ikke gjort — skjermbilder er ikke banelys (se merknaden over).
 
-**Åpent, og eid av kjernen:** selve kalibreringen. **Åpent hos UI:** de 8
-sekundene er valgt, ikke målt, og hører hjemme i samme målesesjon. (7 s var
-første verdi; hevet til 8 s 2026-08-21 etter at 7 ble sett for kort — men se
-merknaden om forholdene over: heller ikke den justeringen er gjort på bane.)
-**Blokkert:** merket kommer ikke fram til basen ennå — `capture_trigger` ligger
-i sidecaren på disk, men feltet på ledningen er ikke avtalt (**issue #11**,
-label `backend`). Til det er på plass må timeout-utløste donasjoner skilles ut
-for hånd, eller ikke i det hele tatt.
+**Klienten fikk måleverktøyet i v0.37 (2026-12-29, issue #16 + #17) — og det
+lukker heller ikke punktet.** Tre ting er nå mulige på bane som ikke var det før:
+
+1. **Gatene er avlesbare live.** Tretten merker på capture-skjermen viser
+   måltall, terskel og verdikt per gate, inkludert `ring_evidence`/`content_ok`
+   fra 1.1.0. Spørsmålet «hvilken gate stoppet?» har et svar i det øyeblikket en
+   capture uteblir, i stedet for å måtte utledes etterpå.
+2. **Én CSV-rad per frame, med tersklene i filhodet.** Det er den delen som
+   kutter feltkostnaden: én økt gir materiale til å evaluere *enhver*
+   terskelkombinasjon offline, i stedet for å skyte om igjen per innstilling.
+   Loggen deles fra telefonen (ingen PC på banen).
+3. **Tersklene kan endres i appen uten nytt bygg**, alle tretten.
+
+**Men ingen måling er gjort.** Verktøyet er ikke engang kjørt på telefon ennå
+(ingen enhet var tilkoblet da APK-en ble bygget — `android/CHANGELOG.md` v0.37,
+«Ikke sluttestet»). Det som gjenstår er nøyaktig det punktet alltid har krevd:
+en runde på bane, med banelys, ekte blenk fra en opplyst skjerm og faktisk
+skivedybde. **Et verktøy for å måle er ikke en måling.**
+
+**Målingen er gjort 2026-12-29.** Skytebane, app 0.37, kjerne 1.1.0, Samsung
+S24: 32 probelogger (5132 rammer) og 34 bilder, med fasit lest fra
+apparatskjermen og verifisert av eier 2026-12-31. Materialet ligger i
+`Felttest\` og er **ikke i repoet** (`.gitignore`, commit `dbbc7e1`);
+rapporten med alle tabellene ligger som `Felttest\2026-12-29\RAPPORT.md`.
+Replay-modellen reproduserer kjernens egen `should_capture` på 5132 av 5132
+rader, så tallene under er kjernens oppførsel og ikke en tilnærming.
+
+**Fire av ni porter er målt inerte.** Andel av 4925 rammer med ROI der porten
+feiler, og målt spenn:
+
+| port | feiler | målt spenn | terskel |
+|---|---|---|---|
+| `min_sharpness` | 0,0 % | 86 – 2944 (p05 497) | 40 |
+| `max_clip_lo_frac` | 0,0 % | 0 – 0,020 | 0,30 |
+| `max_clip_hi_frac` | 0,1 % | 0 – 0,247 | 0,20 |
+| `min_coverage` | 0,0 % | 0,899 – 1,000 | 0,80 |
+| `edge_cut` | 13,5 % | — | på |
+| `max_glare_frac` | 13,3 % | 0 – 0,184 | 0,05 |
+| `min_screen_width_frac` | 37,5 % | 0,247 – 1,000 | 0,55 |
+| `min_bull_width_frac` | 53,4 % | 0 – 0,673 | 0,07 |
+| `min_ring_evidence` | 65,8 % | 0 – 12 | 2,0 |
+
+De fire øverste kan ikke utløse på denne maskinvaren. **Verdiene bør ikke
+endres, men merkingen bør:** de er ikke lenger ukalibrerte gjetninger, de er
+målte og uten virkning. De tre nederste er de som faktisk gater.
+
+**Én terskelendring er belagt, og det er å stramme — ikke løsne.** Offline
+replay av hele økten mot alternative terskelsett:
+
+* `max_glare_frac` 0,05 → **0,02** fjerner 2 av 3 feil summer blant de gatede
+  capturene og koster null riktige. De to som forsvinner utløste med gjenskinn
+  0,0493 og 0,0469, rett under taket. Forbehold: 0,01 gir nøyaktig samme
+  utvalg, så materialet plasserer grensen et sted i 0,02–0,0245 og ikke på
+  0,02 presist.
+* `min_bull_width_frac` og `min_screen_width_frac` endrer **ingenting** i noen
+  retning — de er aldri den bindende porten i det øyeblikket kjernen knipser.
+* `min_ring_evidence` 2 → 1 gir +2 riktige og +1 feil, og den ene feilen er
+  52 poeng rapportert på en tom skive. Frarådes.
+
+**Den falske positiven er endelig observert med måletall ved siden av seg.**
+2026-12-29 kl. 12:49:49 utløste gatingen på en **kurvstol med pledd**, og
+innholdsporten målte `ring_evidence = 4,0` — dobbelt av terskelen (`bull` 0,11,
+`skjerm` 1,00, `glare` 0, `skarphet` 2333). Analysen avviste bildet, så
+brukeren så ingen sum, men porten som ble bygget mot vitrineskap-klassen i
+1.1.0 stoppet den ikke. Avsnittet over om at «for løs gating ikke kan spørres
+fram, bare observeres» gjelder fortsatt — dette er én observasjon, og den sier
+ikke hvor ofte tekstil måler høyt.
+
+**Tidsgrensens måleformål er innfridd, og svaret er det motsatte av det
+punktet antok.** Avsnittene over sier at en vellykket analyse etter timeout
+ville vært «direkte bevis på at tersklene var for strenge», og at det aldri var
+observert. Det er nå observert 7 ganger på bane. Av de 9 tidsgrense-capturene
+etter at skiva kom i bildet:
+
+* 3 ga **riktig** sum — der var portene for strenge
+* 4 ga **feil** sum, vist som et gyldig resultat
+* 2 ble avvist av analysen
+
+Verste tilfelle: kl. 13:39:04 ble en **tom** skive (apparatet viste SUM 0 og tom
+skuddtabell) rapportert som «6 treff, 52 poeng». Gatingen avviste nøyaktig samme
+skive 21 sekunder før og 34 sekunder etter; tidsgrensen overstyrte den.
+Tidsgrensen skiller altså ikke mellom de to tilfellene, og kan ikke gjøre det.
+**Dette er nå et UI-punkt og ikke bare en målekanal** — se forslag T1 i
+rapporten (vis tidsgrense-resultatet som usikkert, eller begrens tidsgrensen til
+testmodus).
+
+**En grense for hva terskelkalibrering kan oppnå, oppdaget i samme runde:**
+23 av de 34 bildene gir **mer enn ett svar** når bildet forstyrres med ±1 LSB
+støy — mindre enn forskjellen mellom to JPEG-dekodere. Telefonen og
+desktop-CLI-en er uenige om 18 av 34 bilder med samme kjerneversjon, og de
+stabile bildene er i all hovedsak de samme som begge er enige om og som ga
+riktig sum. Marginale bilder ligger på en knivsegg, og **en terskel flytter
+grensen uten å fjerne knivseggen**. `verify_cset_cpp.py` kan ikke se dette:
+alle ti C-bildene ligger i den stabile klassen. Tallene og metoden står i
+rapportens §5; eget punkt bør vurderes opprettet av kjernen.
+
+**Åpent, og eid av kjernen:** selve kalibreringen. Én økt, én bane, én telefon,
+ett lysforhold — tallene over er målinger, ikke en ferdig kalibrering, og
+merkingen i `config.h` skal si hvilken økt de kommer fra.
+**Målt hos UI 2026-12-29:** de 20 vellykkede gatingene på bane utløste på
+**1,9–7,4 s** (median 3,7 s). Alle ligger under vinduet, så 8 s avbryter ingen
+scan som ville klart seg — men marginen er tynnere enn tallet antyder: den
+treigeste lå 0,6 s fra å bli en tidsgrense-capture. Hevingen fra 7 til 8 s
+2026-08-21 var riktig: med 7 s ville den treigeste (7,4 s) blitt en timeout,
+og fire til lå mellom 6,4 og 6,7 s. (Den
+21. gatingen som utløste var hjemmetesten på kurvstolen, 0,6 s — den teller
+ikke som skivemåling.) **Lengden er dermed ikke lenger det åpne hos UI.** Det
+som gjenstår er hva tidsgrensen *gjør* med resultatet når den først utløser.
+
+*Dette punktet sto fram til 2026-12-29 som «**Blokkert:** merket kommer ikke
+fram til basen ennå — issue #11». Det er ikke lenger sant: klienten begynte å
+sende `capture_trigger` i v0.35, og #11 ble lukket 2026-08-22. Setningen står
+her strøket og ikke slettet, fordi den har vært lest som gjeldende i tre
+måneder. Forbeholdet som fortsatt gjelder er det neste avsnittet i
+v0.35-oppføringen: donasjoner fra v0.29–v0.34 har feltet som `NULL`, og de
+radene kan ikke telles bakover.*
 
 ### ÅP-U1 — OCR-heuristikkens avviksterskel · label `ui`
 > «OCR-finpussing av poeng (ML Kit, on-device, **UKALIBRERT heuristikk**): ≤ 0,2
@@ -690,6 +798,45 @@ Målt til ~0 marginalverdi på tilgjengelig data (`docs/ARCHITECTURE.md:87`).
 Resultat-skjemaet har et `aux`-utvidelsespunkt så den kan legges til uten
 ABI-brudd. Åpent: om den noen gang skal wires inn.
 
+### ÅP-K5 — Andre skive- og apparatoppsett enn DFS 100 m · label `kjerne`
+> «**Skive:** Kongsberg elektronisk skive, fast skala. Ingen skivevalg i v1.»
+> — UI-spec §3, linje 77
+
+*Opprettet 2026-12-31 på eiers instruks. Dette hadde ikke punkt-ID fra før —
+begrensningen sto bare som en setning i UI-speccen, og feltobservasjonen under
+hadde dermed ikke noe sted å høre hjemme.*
+
+Kjernen er bygget og verifisert mot **DFS 100 m**-skiva. Hva den gjør med andre
+oppsett er udokumentert, og den har ingen måte å oppdage at den ser et annet
+oppsett på.
+
+**Første observasjon, felttesten 2026-12-29 kl. 15:09:32** (bildet ligger i
+`Felttest\2026-12-29\`, rapportens §2.4). Fire ting er annerledes samtidig:
+
+* **DFS 15 m** innendørs — annen ringgeometri enn 100 m-skiva
+* **salong** — annen treffmarkør enn grovkaliber
+* **mye overlapp i sentrum** — 25 skudd i ett utskutt hull
+* annet lys enn resten av økten
+
+Appen rapporterte 7 treff og 16 poeng, med status OK og konfidens 0,674 — altså
+uten noe signal om at motivet var utenfor det kjernen kan lese. Skjermen viste
+S-10 50 og SUM 248 for 25 skudd.
+
+**Summen kan ikke verifiseres mot fotoet,** og bildet er derfor holdt utenfor
+fasiten i rapporten: skjermen sto i «Alle skudd» og viste bare de **5 siste**
+skuddene (21–25). Det er altså bekreftet at svaret er feil i størrelsesorden,
+men ikke nøyaktig hvor feil.
+
+Åpent: om andre oppsett skal **oppdages og avvises** (med en forklarende
+melding til brukeren) eller **læres**. Ett bilde avgjør ikke det. Det som
+mangler før det kan avgjøres er materiale: flere bilder fra 15 m, og en
+avklaring av hvilke baneoppsett appen faktisk skal dekke.
+
+Merk at dette ikke er samme sak som ÅP-U14 (over-deteksjon på skiva kjernen
+*kan* lese) og heller ikke ÅP-K1 (tersklene i auto-capture). Gatingen slapp
+dette bildet gjennom med gode måltall, og det var riktig — motivet *er* en
+opplyst skjerm med konsentriske ringer. Feilen oppstår i analysen etterpå.
+
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
 > — `backend_spec.md` §8
@@ -720,6 +867,47 @@ skudd er fortsatt åpen** — den krever materialet under.
 over-deteksjon med bilde (`android/KONTRAKT.md` §2). Åpent: hvor mange bilder
 som trengs før terskelen kan kalibreres, og om dedupliseringen skal skje i
 `hits`-modulen eller som et etterfilter.
+
+**Materialet finnes nå faktisk — med eier-verifisert fasit per skudd
+(2026-12-31).** Feltrunden 2026-12-29 ga **sju** bilder med over-deteksjon, alle
+med skjermens egen poengliste lest av og verifisert. Bildene ligger i
+`Felttest\` og er **ikke i repoet** (`.gitignore`, `dbbc7e1`); full tabell i
+`Felttest\2026-12-29\RAPPORT.md` §2.
+
+Tre ting materialet avklarer som `Testsett/` ikke kunne:
+
+1. **Over-deteksjonen i felt kommer i hovedsak fra gjenskinn, ikke fra doble
+   merker.** Fem av de sju har målbart gjenskinn (andel rammer over
+   `max_glare_frac`: 94 %, 50 %, 28 %, 23 %, 15 %) — en lysstripe fra taklampa
+   over skiva, som kjernen leser som treff. Verst: tre ekte skudd
+   (8,4 / 9,1 / 8,7, sum 25) ble til ti treff og 77 poeng, der de tre ekte var
+   scoret **helt riktig** og de sju andre lå langs stripa. Den klassen er et
+   *lys*-problem, og gjenskinnsporten (ÅP-K1, forslaget om 0,05 → 0,02) tar to
+   av dem før analysen i det hele tatt kjører.
+2. **To av de sju har ikke gjenskinn i det hele tatt (0 % av rammene), og de er
+   de interessante for dedupliseringen.** Det ene er den rene saken: to skudd
+   tett sammen (8,4 / 9,1, sum 17) lest som tre treff og 26 poeng, på en gatet
+   capture uten gjenskinn. Det andre er en skive langt unna (3 skudd → 6
+   treff), der årsaken er oppløsning og ikke overlapp.
+3. **Under-deteksjon ved skjult markør er *ikke* en feil, og må ikke telles som
+   det.** 9-skuddsskiva (8,4 / 9,1 / 8,7 / 9,2 / 8,2 / 7,6 / 8,5 / 8,9 / 8,8,
+   heltallssum 73, desimalsum 77,4) har én markør skjult bak en annen.
+   Detekterbart mål er derfor **8 treff**, nøyaktig som T4 i novemberrunden, og
+   kjernen traff 8/65 = 73 − 8, altså riktig. Juli-settet har det motsatte
+   tilfellet på samme type motiv: en tett 5-skuddsgruppe (sum 49) ble lest som
+   6 treff av juli-kjernen og som 4 av 1.1.0 — begge feil, og 1.1.0s svar er
+   *stabilt* feil, altså en ekte deteksjonssvakhet og ikke numerisk støy.
+
+**Advarsel før dette brukes til kalibrering:** 23 av de 34 desemberbildene gir
+mer enn ett svar under ±1 LSB pikselstøy (ÅP-K1, rapportens §5). Et
+treffantall målt på et marginalt bilde er ikke en reproduserbar observasjon, og
+et dedupliseringsmål kalibrert mot slike bilder kalibreres mot støy. De fem
+gjenskinnsbildene i punkt 1 er alle i den ustabile klassen og duger ikke til
+dette. Bildene som duger er de to i punkt 3 (9-skuddsskiva og juli-gruppa,
+begge stabile) og den rene saken i punkt 2 — med ett forbehold: det andre
+bildet i punkt 2 er stabilt under støy, men telefonen og desktop-CLI-en gir
+likevel ulikt svar på det, så stabilitet under støy er et nødvendig og ikke et
+tilstrekkelig krav.
 
 **Én type falsk positiv er observert i felt, og den skjer før kjernen ser noe
 som helst:** auto-capture utløste på et vitrineskap 2026-08-21. Den hører til
