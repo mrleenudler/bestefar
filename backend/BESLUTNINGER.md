@@ -1436,6 +1436,63 @@ er avledet av de ti.*
 
 ---
 
+## B-58 `metadata_json` droppet, og dokumentasjon ruller ikke ut noe
+
+**Begge besluttet av eier 2026-12-31**, begge som oppfølging av B-57 og ÅP-B15.
+
+### Kolonnen
+
+`failed_analyses.metadata_json` lå på tabellen fra det initielle skjemaet
+(`d21e5f8ac782`) som `sa.JSON(), nullable=False` med Python-default `{}`. Den
+hadde **aldri hatt en skriver eller en leser** — `grep` ga to treff i hele
+kodebasen, og begge var definisjonen. Ingen visste hva den var tiltenkt.
+
+Den ble funnet fordi den var det åpenbare stedet å legge `gate_summary` uten en
+migrasjon. Valget sto da mellom å gi den et dokumentert formål eller å fjerne
+den, og eier valgte det siste. Begrunnelsen er den samme som gjorde at
+`gate_summary` ikke ble lagt i den: **en tom, navnløs JSON-sekk på en tabell er
+en invitasjon til å legge neste måling der i stedet for i en kolonne med navn** —
+og en måling i en sekk er uspørbar og har en levetid ingen kan se. Droppet i
+`e8c42d1b05f7`, med en test som faller hvis den, eller en ny som den, kommer
+tilbake.
+
+**Migrasjonen leser før den skriver** (rot-`CLAUDE.md` §7.3). Hver rad skulle ha
+nøyaktig `{}`; finnes noe annet, er det kommet dit utenom appen, og da stopper
+migrasjonen i stedet for å slette det i stillhet. `release_command` feiler da, og
+den gamle versjonen blir stående. Vakten er ventet å være en no-op — **og den er
+verifisert begge veier før innsjekk**, fordi en vakt ingen har sett utløse er
+ikke en vakt: med `{"noe": 1}` i kolonnen nektet `upgrade` med den tiltenkte
+meldingen, og med tom kolonne gikk den gjennom.
+
+Nedgraderingen er også kjørt, med en rad til stede: kolonnen kommer tilbake som
+`NOT NULL` med `{}` i. Den må legges til i tre trinn, fordi `NOT NULL` uten
+server-default feiler på en tabell som alt har rader. Innholdet kommer ikke
+tilbake — det fantes ikke.
+
+### Stifilteret
+
+`deploy-backend.yml` trigget på `backend/**`, og hele backend-områdets
+dokumentasjon ligger under `backend/`. Hver retting i `CHANGELOG.md`,
+`KONTRAKT.md` eller `BESLUTNINGER.md` utløste derfor en produksjonsutrulling —
+tre ganger 2026-12-31 alene, den siste for en commit som bare rettet
+`CHANGELOG.md`.
+
+Utrullingene var grønne og `app/` var bit for bit uendret, så skaden var støy og
+ventetid, ikke feil. **Grunnen til at det likevel ble rettet, er at støy på
+akkurat denne jobben ikke er gratis:** er «deployet» noe som skjer hele tiden og
+aldri betyr noe, slutter en rød deploy å bli lest. Mønsteret er `'!backend/**.md'`
+— ikke `'!backend/**/*.md'`, fordi GitHubs `**` også matcher skråstrek, og filene
+som faktisk utløste dette ligger rett under `backend/`. Feiler mønsteret, feiler
+det i trygg retning: en overflødig utrulling, aldri en manglende. Alt som går inn
+i imaget — `app/`, `migrations/`, `requirements*`, `Dockerfile`, `fly.toml`,
+`alembic.ini` — ligger utenfor mønsteret og ruller ut som før.
+
+*Kilde: eiers instruks 2026-12-31; `migrations/versions/e8c42d1b05f7_*.py`;
+`tests/test_failed_analyses.py::test_ingen_navnloes_json_sekk`;
+`.github/workflows/deploy-backend.yml`. Siste punkt i ÅP-B15 dermed lukket.*
+
+---
+
 # Beslutninger uten dokumentert begrunnelse
 
 Disse verdiene og valgene står i koden uten at det er skrevet ned *hvorfor*
@@ -1453,4 +1510,3 @@ fra dokumentasjonen, og de bør ikke endres på gjetning heller.
 | Synkron utsending av push, inne i forespørselen | `services/push.py` | At det er et valg framgår av `PUSH_BUDGET_SECONDS`, men begrunnelsen for å ikke bruke en bakgrunnstråd står ikke i koden eller speccen. |
 | Pseudonymet avkortes til 160 bit | `services/pseudonym.py` | «160 bit er rikelig» er en påstand, ikke en begrunnelse for avkortingen framfor full digest. |
 | `app_store_url` peker på Play-siden | `config.py` | Markert som midlertidig («iOS er ikke publisert ennå»), men ingen beslutning om hva den skal peke på i mellomtiden for faktiske iOS-brukere. |
-| `failed_analyses.metadata_json` | `models/ops.py`, `d21e5f8ac782` | **Kolonnen er død.** Ingen skriver og ingen leser i hele kodebasen — `grep` gir to treff, begge definisjonen. Den har ligget `NOT NULL DEFAULT {}` siden det initielle skjemaet, og ingen vet hva den var tiltenkt. Oppdaget 2026-12-31 da `gate_summary` ble vurdert lagt i den (B-57). Enten skal den ha et dokumentert formål eller droppes; å la en navnløs JSON-sekk stå på en tabell er en invitasjon til å legge neste måling der i stedet for i en kolonne med navn. |

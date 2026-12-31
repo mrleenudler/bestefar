@@ -266,15 +266,26 @@ radene kan ikke telles bakover.*
 Skjermlayouten på Kongsberg-apparatet er ikke modellert
 (`android/…/OcrVerifier.kt:14`). Grensa 0,2 er valgt, ikke målt.
 
-**Fikk større konsekvens i v0.27.** Heuristikken plukker alle desimaltall i
-[0, 10.9] fra hele skjermbildet, og *antallet* tall styrer nå en dialog: leser
-den ett tall for mye eller for lite, får brukeren et avviksvarsel der det før ble
-stille forkastet som `Inconclusive`. Grensa på 10 tall siler bort de groveste
-tilfellene, men et enkelt streiftall (vind, avstand, serienummer) gjør en
-korrekt serie til et «skjulte treff»-varsel. **Felttesten som mangler er nå
-todelt:** treffer terskelen 0,2, og treffer *antallet*. Blir varselet hyppig og
-falskt, er svaret å modellere hvor på skjermen poenglista står — ikke å heve
-terskelen.
+**Fikk større konsekvens i v0.27.** Heuristikken plukket alle desimaltall i
+[0, 10.9] fra hele skjermbildet, og *antallet* tall styrte en dialog: leste den
+ett tall for mye eller for lite, fikk brukeren et avviksvarsel der det før ble
+stille forkastet som `Inconclusive`. Grensa på 10 tall silte bort de groveste
+tilfellene, men et enkelt streiftall gjorde en korrekt serie til et «skjulte
+treff»-varsel.
+
+**Plasseringen er modellert i v0.38 (eiers bestilling 2026-12-31).** Poenglista
+leses som en tabell med løpenummer — 1, 2, 3 … uten hull — og `SUM` og antall
+skudd leses hver for seg som kontroll. Snittraden rett under lista (`8.8 ↑` på
+Kongsberg MPX), som var den konkrete falske kilden i feltmaterialet, faller fordi
+den ikke har noe løpenummer. Begrunnelsen står i `android/ARCHITECTURE.md`, «OCR
+leser der poenglista står».
+
+**Punktet er ikke lukket, og det er terskelen som står igjen.** 0,2 er uendret og
+fortsatt valgt, ikke målt — det var med vilje: svaret på et falskt varsel er å
+modellere plasseringen, ikke å flytte grensa. Det som nå mangler er en felttest
+av begge deler: at avgrensningen *finner* lista på ekte foto (en avlesning som
+alltid svarer «ingen mening» er finpussingen skrudd av uten at noe sier fra), og
+at 0,2 er riktig verdi når den først sammenligner.
 
 ### ÅP-U2 — `RING_STEP_CM` · label `ui`
 Ringavstanden på Kongsberg-skiva i cm per ringsteg er plassholder
@@ -718,12 +729,13 @@ kjører **uten `--upgrade`** — uv beholder eksisterende pins som preferanser, 
 oppstrøms-utgivelser gir ingen falsk rød. Med `--upgrade` ville sjekken vært
 issue #18 om igjen. Verifisert begge veier før innsjekk; se B-56.
 
-**Det punktet fortsatt ikke løste:**
-
-- `deploy-backend.yml` trigger på `backend/**`, så en ren dokumentasjonsendring
-  utløser en produksjonsutrulling. Observert 2026-12-31 (`52982917722`, grønn).
-  Ufarlig, men stifilteret burde snevres inn til kode. Ikke gjort; venter på at
-  eier vil ha det som eget punkt.
+**Siste punkt lukket samme dag** (eiers instruks). `deploy-backend.yml` trigget
+på `backend/**`, og hele backend-dokumentasjonen ligger under `backend/`, så hver
+retting i `CHANGELOG.md` utløste en produksjonsutrulling — tre ganger
+2026-12-31. Filteret har nå `'!backend/**.md'`. Mønsteret er bevisst `**.md` og
+ikke `**/*.md`: GitHubs `**` matcher også skråstrek, og filene som utløste dette
+ligger rett under `backend/`. Feiler det, feiler det i trygg retning — en
+overflødig utrulling, aldri en manglende. Se B-58.
 
 Teksten under er slik punktet ble meldt, og står uendret.
 

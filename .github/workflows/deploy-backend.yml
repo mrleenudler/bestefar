@@ -7,6 +7,26 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      # Dokumentasjon ruller ikke ut noe. Hele backend-omraadets beslutnings-
+      # logg, kontrakt og endringslogg ligger under backend/, og hver eneste
+      # retting i dem utloeste en produksjonsutrulling - tre ganger 2026-12-31
+      # alene, den siste for en commit som bare rettet CHANGELOG.md.
+      # Utrullingene var groenne og `app/` bit for bit uendret, saa skaden var
+      # stoey og ventetid, ikke feil. Men stoey paa akkurat denne jobben er ikke
+      # gratis: er «deployet» noe som skjer hele tiden, slutter en roed deploy
+      # aa bety noe. Siste punkt i AAP-B15.
+      #
+      # MOENSTERET ER '**.md' OG IKKE '**/*.md': GitHubs `**` matcher ogsaa
+      # skraastrek, saa '**.md' tar bade backend/CHANGELOG.md og
+      # backend/noe/dypere.md. Med '**/*.md' kreves minst én katalog imellom, og
+      # filene som faktisk utloeste dette ligger rett under backend/.
+      #
+      # Feiler moensteret, feiler det i TRYGG retning: en .md som likevel
+      # matcher 'backend/**' gir en overfloedig utrulling, ikke en manglende.
+      # Alt som faktisk gaar inn i imaget - app/, migrations/, requirements*,
+      # Dockerfile, fly.toml, alembic.ini - ligger utenfor moensteret og ruller
+      # ut som foer.
+      - '!backend/**.md'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 

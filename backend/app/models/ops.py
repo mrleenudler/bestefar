@@ -57,7 +57,6 @@ class FailedAnalysis(Base):
 
     detected_scores: Mapped[list] = mapped_column(JSON, default=list)
     ocr_scores: Mapped[list] = mapped_column(JSON, default=list)
-    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
 
     # Port-sammendrag fra auto-capture: hvor mange frames hver port stoppet,
     # pluss frames og varighet som naevnere. JSONB og ikke JSON - formen er

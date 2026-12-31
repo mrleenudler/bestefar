@@ -158,6 +158,47 @@ søppelobjekt i den betalte bucketen. Veien er dekket av 14 tester mot samme
 kode; første ekte donasjon fra en klient er bekreftelsen, og den kommer når UI
 begynner å sende feltet.
 
+---
+
+**`metadata_json` droppet + dokumentasjon ruller ikke lenger ut** (B-58,
+migrasjon `e8c42d1b05f7`). Begge etter eiers instruks, begge oppfølging av
+runden over.
+
+`failed_analyses.metadata_json` lå død på tabellen fra det initielle skjemaet —
+ingen skriver, ingen leser, to `grep`-treff og begge definisjonen. Den ble funnet
+fordi den var det åpenbare stedet å legge `gate_summary` uten en migrasjon, og
+det er nettopp grunnen til at den er borte: en tom, navnløs JSON-sekk er en
+invitasjon til å legge neste måling der i stedet for i en kolonne med navn. Egen
+test faller hvis den, eller en ny som den, kommer tilbake.
+
+**Migrasjonen leser før den skriver.** Hver rad skulle ha nøyaktig `{}`; finnes
+noe annet, stopper migrasjonen i stedet for å slette det i stillhet — da feiler
+`release_command` og den gamle versjonen blir stående. Vakten er verifisert
+*begge veier* lokalt før innsjekk: med `{"noe": 1}` i kolonnen nektet `upgrade`
+med den tiltenkte meldingen, med tom kolonne gikk den gjennom. En vakt ingen har
+sett utløse, er ikke en vakt.
+
+Nedgraderingen er kjørt med en rad til stede: kolonnen kommer tilbake som
+`NOT NULL` med `{}` i, lagt til i tre trinn fordi `NOT NULL` uten server-default
+feiler på en tabell som alt har rader. Innholdet kommer ikke tilbake — det fantes
+ikke.
+
+**Vinduet under deploy**, samme form som `a3f7c1e59b24`: `release_command`
+dropper kolonnen før den nye versjonen slippes til, så i noen sekunder kjører
+gammel kode — som har `metadata_json` i modellen — mot et skjema uten den.
+INSERT-en i `POST /v1/failed-analyses` feiler med 500 i det vinduet. 500 er
+`retryable`, så klienten sender donasjonen på nytt og ingenting går tapt.
+
+`deploy-backend.yml` har fått `'!backend/**.md'` i stifilteret, så dokumentasjon
+ikke lenger utløser en produksjonsutrulling. Mønsteret er `**.md` og ikke
+`**/*.md` fordi GitHubs `**` også matcher skråstrek, og filene det gjelder ligger
+rett under `backend/`. **Siste punkt i ÅP-B15 dermed lukket.**
+
+Verifisert før commit: `pytest backend\tests -q` → **276 passed, 1 skipped**
+(275 før); `gen_openapi.py --check` → i takt (kolonnen var aldri en del av
+kontraktflaten); migrasjonen kjørt opp, ned og opp igjen mot en scratch-SQLite,
+med og uten rader; `yaml.safe_load` på begge arbeidsflytfilene.
+
 ## 2026-08-23
 
 **§4 — `/.well-known/assetlinks.json`** (B-55). Android App Links-erklæringen

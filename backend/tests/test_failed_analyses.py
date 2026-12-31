@@ -190,6 +190,19 @@ def test_ingen_bildekolonne_igjen(session, r2):
     assert "image_legacy" not in FailedAnalysis.__table__.columns
 
 
+def test_ingen_navnloes_json_sekk(session, r2):
+    """
+    `metadata_json` er droppet (e8c42d1b05f7). Den laa doed paa tabellen fra det
+    initielle skjemaet - ingen skriver, ingen leser - og var det aapenbare stedet
+    aa legge neste maaling uten en migrasjon. Nettopp derfor er den borte: en
+    maaling i en navnloes sekk er uspoerbar, og feltet faar en levetid ingen kan
+    se. Testen faller hvis noen tar den, eller en ny som den, inn igjen.
+    """
+    from app.models import FailedAnalysis
+
+    assert "metadata_json" not in FailedAnalysis.__table__.columns
+
+
 # --- capture_trigger: hvordan bildet ble tatt (issue #11, B-53) -----------
 #
 # Eget felt og ikke en tag-verdi, fordi de to er ortogonale: `tag` sier hva
