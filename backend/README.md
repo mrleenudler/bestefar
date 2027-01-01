@@ -170,8 +170,12 @@ Tre valg som er verdt aa kjenne til:
   for eksisterende forskningsdata.
 - **Serie-ID er klientens egen UUID.** Opplasting blir da idempotent, slik at
   klienten trygt kan sende en koet serie flere ganger (§5).
-- **Enum-kolonner er VARCHAR + CHECK** (`native_enum=False`), ikke Postgres
-  ENUM: billigere aa utvide, og lesbart i Supabases admin-UI.
+- **Enum-kolonner er VARCHAR uten CHECK** (`native_enum=False`), ikke Postgres
+  ENUM: billigere aa utvide, og lesbart i Supabases admin-UI. Punktet sa
+  «VARCHAR + CHECK» til 2027-01-01 — `create_constraint` er False som standard
+  og settes ingen steder, saa basen haandhever ingen verdiliste; valideringen i
+  rutene er den eneste. En ny enum-verdi krever derfor ingen migrasjon, men den
+  maa regenereres inn i `contracts/openapi.json`. Se B-33 og B-59.
 
 Konkret feltinnhold i forskningsdatasettet er fortsatt IKKE avklart — se
 `TODO(eier)` i `app/models/research.py`.

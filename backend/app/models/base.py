@@ -73,8 +73,14 @@ class StrEnum(str, enum.Enum):
 
     Vi bruker gjennomgaaende `native_enum=False` paa kolonnene: Postgres-native
     ENUM-typer maa endres med egne ALTER TYPE-migrasjoner og finnes per skjema.
-    VARCHAR + CHECK er billigere aa utvide, og verdien er lesbar i Supabases
+    Ren VARCHAR er billigere aa utvide, og verdien er lesbar i Supabases
     admin-UI.
+
+    DET BLIR VARCHAR UTEN CHECK. Denne docstringen sa «VARCHAR + CHECK» til
+    2027-01-01; `create_constraint` har vaert False som standard siden
+    SQLAlchemy 1.4, og vi setter den ingen steder. Basen haandhever altsaa ingen
+    verdiliste - Pydantic-valideringen i rutene er den eneste. Praktisk foelge:
+    en ny enum-verdi krever ingen migrasjon. Se B-33.
     """
 
 
@@ -160,10 +166,33 @@ class ChallengeOutcome(StrEnum):
 
 
 class FailedTag(StrEnum):
-    """`tag` i backend_spec §6."""
+    """
+    HVA donasjonen VISER (§6). Staar ved siden av `capture_trigger`, ikke inni
+    den - se docstringen der for hvorfor de to er ortogonale.
+
+    NYE VERDIER SETTES INN HER FOERST, og rulles ut FOER klienten begynner aa
+    sende dem: en ukjent verdi gir 422 fra valideringen, og 422 er ikke
+    `retryable` (`android/KONTRAKT.md` §1). Feil rekkefoelge betyr at nettopp
+    de donasjonene den nye verdien handler om, blir kastet.
+    """
+    # Denne docstringen staar i `contracts/openapi.json` og leses av klienten,
+    # saa implementasjonsnotatet hoerer hjemme her og ikke der:
+    #
+    # KOLONNEN ER VARCHAR(16) UTEN CHECK. `sa.Enum(native_enum=False)` har hatt
+    # `create_constraint=False` som standard siden SQLAlchemy 1.4, og repoet har
+    # aldri hatt en eldre pin enn `sqlalchemy>=2.0` - B-33 het lenge «VARCHAR +
+    # CHECK», men CHECK-en har aldri eksistert. Basen haandhever altsaa ingen
+    # verdiliste; valideringen her og i `Form(...)` er den eneste som finnes.
+    # En ny verdi krever derfor INGEN migrasjon - men den maa inn i
+    # `contracts/openapi.json` (invariant 12), for der staar listen klienten
+    # leser. Vaktet av test_tag_kolonnen_har_ingen_check_og_trenger_derfor_...
     ocr_match = "ocr_match"
     ocr_mismatch = "ocr_mismatch"
     rejected = "rejected"
+    # Brukeren fikk se bildet paa bekreftelsesskjermen og godtok treffene
+    # (T1a i v0.38, issue #19). Den ENESTE taggen som sier at et menneske har
+    # vurdert tallene; de tre andre beskriver hva maskinen mente.
+    user_confirmed = "user_confirmed"
 
 
 class CaptureTrigger(StrEnum):

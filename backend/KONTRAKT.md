@@ -182,7 +182,7 @@ dem som grunnlag for å endre rutene.
 | `status_code` | int | påkrevd |
 | `confidence` | float | påkrevd; `-1.0` = ukjent |
 | `core_version` | str | påkrevd |
-| `tag` | enum | `ocr_match` \| `ocr_mismatch` \| `rejected`, standard `rejected` |
+| `tag` | enum | `ocr_match` \| `ocr_mismatch` \| `rejected` \| `user_confirmed`, standard `rejected` |
 | `capture_trigger` | enum? | `auto` \| `timeout`, **valgfri — utelatt betyr «ikke oppgitt»** |
 | `detected_scores` | JSON-liste som streng | standard `""` |
 | `ocr_scores` | JSON-liste som streng | standard `""` |
@@ -208,6 +208,23 @@ sidecarens `v` sendes ikke. Kartleggingen skjer i klienten (`Sync.kt`).
   passer; ingen hastesak, og ingen koordinering nødvendig.
 - **`tag`-enumet er vårt** (`models/base.py`, `FailedTag`). En ukjent verdi gir
   422 fra FastAPI-valideringen.
+  - **Nye verdier rulles ut på serveren før klienten begynner å sende dem.**
+    Samme regel og samme grunn som for `capture_trigger` under: 422 er ikke
+    `retryable`, så motsatt rekkefølge kaster nettopp de donasjonene den nye
+    verdien handler om.
+  - **`user_confirmed` betyr at et menneske har sett bildet og godtatt
+    treffene** (T1a i v0.38, issue #19) — den eneste taggen som sier det. De tre
+    andre beskriver hva maskinen mente: `ocr_match` krediterer OCR (og mange av
+    disse har ingen OCR i det hele tatt), `ocr_mismatch` sier at listene
+    spriker, men ikke hva utfallet ble, og `rejected` ville vært direkte usant,
+    for serien ble lagret.
+    **Den står ved siden av `capture_trigger`, ikke i stedet for den:** en
+    bekreftet timeout-capture sender begge.
+  - **Verdilisten håndheves bare av oss, ikke av basen.** Kolonnen er
+    `VARCHAR(16)` uten CHECK — se B-33 — så valideringen i `Form(...)` er den
+    eneste som finnes. Praktisk følge: en ny verdi krever ingen migrasjon, men
+    den må regenereres inn i `contracts/openapi.json` (invariant 12), for det er
+    listen dere leser.
 - **`capture_trigger` står ved siden av `tag`, ikke inni den** (issue #11,
   B-53). `tag` svarer på *hva donasjonen viser*, `capture_trigger` på *hvordan
   bildet ble tatt*, og de to er ortogonale — en timeout-capture kan ende som

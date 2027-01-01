@@ -35,9 +35,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Samme form som `tag` i d21e5f8ac782: VARCHAR + CHECK, ikke en native
-    # Postgres-type (B-33). Konstruksjonen skrives ut slik modellen skriver
-    # den, saa `test_migrations.py` ikke finner drift.
+    # Samme form som `tag` i d21e5f8ac782: VARCHAR, ikke en native Postgres-type
+    # (B-33). Konstruksjonen skrives ut slik modellen skriver den, saa
+    # `test_migrations.py` ikke finner drift.
+    #
+    # RETTELSE 2027-01-01 (B-59): denne kommentaren sa «VARCHAR + CHECK». Det
+    # emitteres ingen CHECK - `create_constraint` er False som standard fra
+    # SQLAlchemy 1.4 - saa det staar bare VARCHAR(16) i basen. Ordlyden her ble
+    # lest som en kilde da `user_confirmed` skulle legges til, og foerte til en
+    # bestilling paa en migrasjon som skulle droppe en constraint som aldri har
+    # eksistert. Ingenting i migrasjonens oppfoersel er endret.
     op.add_column(
         "failed_analyses",
         sa.Column("capture_trigger",

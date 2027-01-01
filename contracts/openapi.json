@@ -305,11 +305,12 @@
         "type": "object"
       },
       "FailedTag": {
-        "description": "`tag` i backend_spec §6.",
+        "description": "HVA donasjonen VISER (§6). Staar ved siden av `capture_trigger`, ikke inni\nden - se docstringen der for hvorfor de to er ortogonale.\n\nNYE VERDIER SETTES INN HER FOERST, og rulles ut FOER klienten begynner aa\nsende dem: en ukjent verdi gir 422 fra valideringen, og 422 er ikke\n`retryable` (`android/KONTRAKT.md` §1). Feil rekkefoelge betyr at nettopp\nde donasjonene den nye verdien handler om, blir kastet.",
         "enum": [
           "ocr_match",
           "ocr_mismatch",
-          "rejected"
+          "rejected",
+          "user_confirmed"
         ],
         "title": "FailedTag",
         "type": "string"

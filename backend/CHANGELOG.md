@@ -20,6 +20,49 @@ Nyeste først. Datoene er de som sto i spec-notatene.
 
 ---
 
+## 2027-01-01
+
+**`user_confirmed` lagt til i `FailedTag`** (issue #19, B-59). Eier bestilte T1a
+i v0.38: usikre capturer får en bekreftelsesskjerm, og trykker brukeren
+**[Bruk treffene]**, merkes donasjonen med den nye taggen. Det er den eneste
+verdien som sier at *et menneske har sett bildet og godtatt tallene* — de tre
+andre beskriver hva maskinen mente, og ingen av dem kunne bære det uten å lyve
+(begrunnelsen står i B-59). `tag`-enumet og `capture_trigger` er fortsatt
+ortogonale: en bekreftet timeout-capture sender begge.
+
+**Ingen migrasjon, og det er undersøkt og ikke glemt.** Runden ble bestilt med en
+håndskrevet migrasjon som skulle rekreere en CHECK-constraint med
+`batch_alter_table`. **Den constrainten finnes ikke.**
+`sa.Enum(native_enum=False)` har hatt `create_constraint=False` som standard
+siden SQLAlchemy 1.4, og repoet har aldri hatt en eldre pin enn
+`sqlalchemy>=2.0` — kolonnen er ren `VARCHAR(16)`, i produksjon òg. Verifisert
+to veier: `CreateTable` kompilert mot begge dialekter, og `sqlite_master` etter
+`alembic upgrade head`. `"user_confirmed"` er 14 tegn og trenger ingen utvidelse
+av `tag(16)` eller `object_key(255)`, som navngis med tag-verdien. Migrasjonen
+ville altså vært et `DROP CONSTRAINT` mot et navn som aldri har vært i basen.
+
+**Påstanden «VARCHAR + CHECK» rettet fire steder** (B-33). Den sto i
+`BESLUTNINGER.md` (som overskrift), i `README.md`, i `StrEnum`-docstringen og i
+kommentaren i `c4a91e7b2f38` — og det var den siste som ble lest som kilde da
+denne runden ble bestilt. Overskriften i B-33 er beholdt med rettelsen under,
+fordi påstanden er sitert videre og en leser skal kjenne den igjen.
+Rundenotatet `til_utvikler_v014.md` er ikke rørt; det er en historisk
+rundetekst. Ny test faller hvis noen setter `create_constraint=True`, for da
+*vil* en ny enum-verdi kreve migrasjon på begge dialekter.
+
+**Rekkefølgeregelen skrevet inn i `FailedTag` og i KONTRAKT §3 under `tag`.** Den
+sto bare under `capture_trigger` begge steder. Dette er andre gang den samme
+fella er aktuell: klienten holder `Sync.WIRE_TAGS` igjen til verdien er i
+produksjon, fordi en innsending før utrulling gir 422 — som ikke er `retryable`
+— og dermed kaster nettopp de donasjonene taggen finnes for.
+
+Verifisert: `pytest backend\tests -q` gir **280 passed, 1 skipped** (SQLite; den
+skippede er `test_migrations.py`, som krever Postgres), og
+`tools/gen_openapi.py --check` svarer «i takt med koden». Drift-sjekken mot
+Postgres kjøres bare i CI — den er forventet grønn, siden DDL-en er uendret,
+men det gjenstår å se. **Ikke rullet ut:** UI venter på «i produksjon» som
+signal til å flippe `Sync.WIRE_TAGS`, og utrulling er ikke klarert av eier ennå.
+
 ## 2026-12-31
 
 **`contracts/openapi.json` regenerert — ingen kodeendring** (issue #18). CI var

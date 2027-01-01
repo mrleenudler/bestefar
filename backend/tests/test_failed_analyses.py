@@ -250,6 +250,77 @@ def test_ukjent_capture_trigger_gir_422(client, r2):
     assert _send(client, felt={"capture_trigger": "manuell"}).status_code == 422
 
 
+# --- user_confirmed: mennesket bekreftet tallene (T1a, issue #19) ---------
+#
+# Den eneste tag-verdien som sier at noen SAA paa bildet og godtok treffene.
+# De tre andre beskriver hva maskinen mente, og ingen av dem kan baere det:
+# `ocr_match` krediterer OCR (mange av disse har ingen OCR i det hele tatt),
+# `ocr_mismatch` sier at listene spriker men ikke hva utfallet ble, og
+# `rejected` er direkte usant - serien ble lagret, ikke avvist.
+
+def test_user_confirmed_lagres(client, session, r2):
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"tag": "user_confirmed"})
+    assert r.status_code == 201, r.text
+    assert session.get(FailedAnalysis, r.json()["id"]).tag == "user_confirmed"
+
+
+def test_user_confirmed_er_ortogonal_til_capture_trigger(client, session, r2):
+    """
+    Det dyreste funnet fra banen (13:39:04: «6 treff, 52 poeng» paa en tom
+    skive, via tidsgrensen) er nettopp en timeout-capture som et menneske maa
+    se paa. Begge opplysningene skal bevares samtidig.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"tag": "user_confirmed", "capture_trigger": "timeout"})
+    fa = session.get(FailedAnalysis, r.json()["id"])
+    assert (fa.tag, fa.capture_trigger) == ("user_confirmed", "timeout")
+
+
+def test_user_confirmed_i_objektnoekkelen(client, session, r2):
+    """
+    Noekkelen navngis med tag-verdien. 14 tegn mot kolonnens 16 - og mot
+    object_key(255) - saa verdien trenger ingen utvidelse noe sted.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"tag": "user_confirmed"})
+    fa = session.get(FailedAnalysis, r.json()["id"])
+    assert fa.object_key.startswith("feilanalyse/user_confirmed/")
+    assert fa.object_key in r2["lagret"]
+
+
+def test_tag_kolonnen_har_ingen_check_og_trenger_derfor_ingen_migrasjon():
+    """
+    Forutsetningen for at en ny tag-verdi ikke krever migrasjon.
+
+    B-33 het lenge «VARCHAR + CHECK», og kommentaren i c4a91e7b2f38 sier det
+    samme, men `sa.Enum(native_enum=False)` har hatt `create_constraint=False`
+    som standard siden SQLAlchemy 1.4 - og repoet har aldri hatt en eldre pin
+    enn `sqlalchemy>=2.0`. Det er altsaa ingen verdiliste i basen aa skrive om,
+    hverken her eller i produksjon.
+
+    Setter noen `create_constraint=True`, faller denne testen, og DA maa en ny
+    verdi ha en migrasjon som rekreerer CHECK-en paa begge dialekter.
+    """
+    import sqlalchemy as sa
+    from sqlalchemy.schema import CreateTable
+
+    from app.models import FailedAnalysis
+
+    for dialekt in ("postgresql", "sqlite"):
+        engine = sa.create_engine(f"{dialekt}://")
+        try:
+            ddl = str(CreateTable(FailedAnalysis.__table__).compile(engine))
+        finally:
+            engine.dispose()
+        linjer = [r.strip() for r in ddl.splitlines() if r.strip().startswith("tag ")]
+        assert linjer == ["tag VARCHAR(16) NOT NULL,"], (dialekt, ddl)
+        assert "CHECK" not in ddl.upper(), (dialekt, ddl)
+
+
 # --- Feilkonfigurert R2: satt er ikke det samme som virker (AAP-B12) ------
 #
 # Alle fire verdiene staar, men oppsettet kan umulig virke. Foer B-51 svarte

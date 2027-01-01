@@ -607,7 +607,7 @@ hvorfor rader fra før den datoen ligger der de ligger.
 
 *Kilde: `routers/failed_analyses.py`, modul-docstring.*
 
-## B-33 Enum-kolonner er VARCHAR + CHECK
+## B-33 Enum-kolonner er VARCHAR, uten CHECK
 
 **Kontekst.** Modellene bruker `StrEnum` flere steder.
 
@@ -616,7 +616,29 @@ hvorfor rader fra før den datoen ligger der de ligger.
 **Forkastet: Postgres-native ENUM.** Den krever `ALTER TYPE`-migrasjoner ved
 hver utvidelse og finnes per skjema. Ikke verdt det.
 
-*Kilde: `backend/README.md`, «Datamodell»; `models/ops.py` m.fl.*
+**Punktet het «VARCHAR + CHECK» til 2027-01-01, og den andre halvdelen var
+usann.** Overskriften blir stående her fordi påstanden er sitert videre: både
+`c4a91e7b2f38` og `README.md` gjentok den, og en leser som kjenner den igjen
+skal kunne se hva som ble rettet. `sa.Enum(native_enum=False)` har hatt
+`create_constraint=False` som **standard siden SQLAlchemy 1.4**, og repoet har
+aldri hatt en eldre pin enn `sqlalchemy>=2.0` — altså har CHECK-en aldri
+eksistert, heller ikke i produksjon.
+
+Verifisert, ikke resonnert fram: `CreateTable` kompilert mot begge dialekter gir
+`tag VARCHAR(16) NOT NULL` og ingen CHECK, og `sqlite_master` etter
+`alembic upgrade head` viser det samme.
+
+**Følgen er at basen ikke håndhever verdilisten i det hele tatt.** Valideringen i
+`Form(...)`/Pydantic er den eneste som finnes — derav 422 på ukjent verdi. Det
+gjør den opprinnelige begrunnelsen *sterkere* (en ny verdi krever ikke engang en
+migrasjon, se B-59), men det er en annen garanti enn den som sto skrevet, og
+forskjellen er verdt å kjenne: en rad skrevet utenom appen — av en
+reparasjonsjobb eller et manuelt `INSERT` — kan bære hva som helst inni 16 tegn.
+Vi har ingen slike skrivere i dag, og et nytt punkt er derfor ikke meldt; lages
+det en, er det den jobben som må validere selv.
+
+*Kilde: `backend/README.md`, «Datamodell»; `models/ops.py` m.fl.
+Rettelsen: `tests/test_failed_analyses.py::test_tag_kolonnen_har_ingen_check_og_trenger_derfor_ingen_migrasjon`.*
 
 ## B-34 Serie-ID er klientens egen UUID
 
@@ -1490,6 +1512,55 @@ i imaget — `app/`, `migrations/`, `requirements*`, `Dockerfile`, `fly.toml`,
 *Kilde: eiers instruks 2026-12-31; `migrations/versions/e8c42d1b05f7_*.py`;
 `tests/test_failed_analyses.py::test_ingen_navnloes_json_sekk`;
 `.github/workflows/deploy-backend.yml`. Siste punkt i ÅP-B15 dermed lukket.*
+
+## B-59 `user_confirmed` som egen `tag`-verdi, og uten migrasjon
+
+**Kontekst.** Eier bestilte T1a i v0.38 (feltrapporten 2026-12-29 §3): usikre
+capturer — tidsgrense eller OCR-avvik — får en bekreftelsesskjerm, og trykker
+brukeren **[Bruk treffene]**, skal donasjonen kunne skilles fra de andre. Det
+dyreste enkeltfunnet fra banen hører hjemme her: 13:39:04 ga «6 treff, 52 poeng»
+på en skive apparatet selv viste som tom, via tidsgrensen. Issue #19.
+
+**Valg.** Ny verdi i `FailedTag`: `user_confirmed`.
+
+**Forkastet: å gjenbruke en av de tre eksisterende.** Ingen av dem kan bære
+opplysningen uten å lyve. `ocr_match` krediterer OCR, og mange av disse
+donasjonene har ingen OCR i det hele tatt. `ocr_mismatch` sier at de to listene
+spriker, men ikke hva utfallet ble. `rejected` er direkte usant — serien ble
+lagret, ikke avvist. Taggen er den eneste som sier at *et menneske har sett på
+bildet og sagt at tallene stemmer*, og det er nettopp fasiten ÅP-K1 mangler: i
+dag kan ingen skille «kjernen traff» fra «kjernen traff, og noen bekreftet det».
+
+**Forkastet: eget felt ved siden av `tag`, slik `capture_trigger` ble løst
+(B-53).** Den avveiningen faller motsatt vei her, og grunnen er verdt å skrive
+ned, siden de to sakene ser like ut. `capture_trigger` beskriver **hvordan
+bildet ble tatt** og er ortogonal til utfallet — en timeout-capture kan ende som
+hvilken som helst tag, så en «timeout»-verdi i `tag` ville overskrevet
+OCR-utfallet. `user_confirmed` beskriver derimot **hva donasjonen viser**, altså
+nøyaktig det `tag` er til for, og den er ikke ortogonal til de tre andre: en rad
+er enten bekreftet av et menneske eller forklart av maskinen, ikke begge. Et eget
+`user_confirmed: bool` ville dessuten vært usant-som-standard på alle gamle rader
+— samme felle som NULL-en i B-53 ble laget for å unngå.
+
+**Ingen migrasjon, og det er en observasjon og ikke en forglemmelse.** Kolonnen
+er `VARCHAR(16)` uten CHECK (B-33, rettet i samme runde), så den nye verdien
+endrer ikke én byte DDL; `"user_confirmed"` er 14 tegn og trenger ingen utvidelse
+av verken `tag(16)` eller `object_key(255)`, som navngis med tag-verdien.
+Oppgaven denne runden ble gitt med en håndskrevet migrasjon som steg 2 —
+forutsetningen var at CHECK-en fantes og måtte rekreeres med
+`batch_alter_table`. Den finnes ikke. En slik migrasjon ville vært et `DROP
+CONSTRAINT` mot et navn (`failedtag`) som aldri har vært i basen.
+
+**Rekkefølgen er bundet, og den er hele risikoen i saken.** Klienten har skrevet
+taggen i kø-fila på disk og holder `Sync.WIRE_TAGS` igjen til verdien er i
+produksjon. En innsending før utrulling gir 422, og 422 er ikke `retryable`
+(`android/KONTRAKT.md` §1) — altså ville nettopp de donasjonene taggen finnes for
+blitt kastet. Regelen sto bare i `CaptureTrigger`-docstringen og under
+`capture_trigger` i KONTRAKT §3; den er nå skrevet inn i `FailedTag` og under
+`tag` også, fordi dette er andre gang den samme fella er aktuell.
+
+*Kilde: issue #19; `Felttest/2026-12-29/RAPPORT.md` §3 og §8; `models/base.py`,
+`FailedTag`; `tests/test_failed_analyses.py`, seksjonen «user_confirmed».*
 
 ---
 
