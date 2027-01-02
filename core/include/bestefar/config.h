@@ -135,7 +135,18 @@ struct Config {
     double gate_min_delta_px         = 25.0;
     int    gate_min_rings            = 4;
     double gate_max_resid_frac       = 0.12;
-    bool   gate_require_hits         = true;
+    // AV fra 2027-01-02 (eiers beslutning, issue #27): en tom skive er et SVAR,
+    // ikke en feil. "Tom skjerm med SUM 0 fra OCR gir en gyldig serie med 0
+    // treff." Slaas den paa igjen, gir et bomresultat BF_REJECTED_NO_HITS og
+    // brukeren faar en feilmelding der hun skulle hatt 0 poeng.
+    //
+    // Hvorfor det er trygt aa godta 0 treff akkurat her: naar kontrollen naar
+    // porten i analyze.cpp, har calibrate_and_refine OG validate_calibration
+    // allerede lyktes, og stoeyporten (noise_rejected) er allerede passert.
+    // "Ringene er funnet" er altsaa garantert av POSISJONEN i kjeden, ikke av
+    // en test paa stedet. Flyttes porten oppover, faller garantien bort uten at
+    // noe feiler - se core/KONTRAKT.md.
+    bool   gate_require_hits         = false;
 
     // ---- Skjermdeteksjon (screen.py) ----
     bool   screen_rectify_enable     = true;

@@ -10,12 +10,26 @@
 extern "C" {
 #endif
 
-/* Statuskoder — hold i synk med bestefar::Status (types.h). */
+/* Statuskoder — hold i synk med bestefar::Status (types.h).
+ *
+ * BF_OK med n_hits == 0 er et GYLDIG utfall, ikke en feil: skiva ble funnet og
+ * det var ingen treff paa den. Det er en bomserie, og sum blir 0. Kalleren maa
+ * behandle det som et svar og ikke som "ingenting kom tilbake" (issue #27).
+ *
+ * To av kodene emitteres ikke av kjernen i dag:
+ *   BF_REJECTED_NO_SCREEN  - skjermdeteksjonen faller tilbake til helbilde
+ *                            i stedet for aa avvise.
+ *   BF_REJECTED_NO_HITS    - ubrukt fra 2027-01-02, da tom skive ble et svar
+ *                            (Config::gate_require_hits er av). Verdien staar
+ *                            reservert: aa fjerne den ville vaere en
+ *                            ABI-endring, aa la den staa ubrukt er det ikke.
+ * Begge beholdes for at tallverdiene under dem ikke skal flytte seg.
+ */
 #define BF_OK                      0
-#define BF_REJECTED_NO_SCREEN      1
+#define BF_REJECTED_NO_SCREEN      1   /* emitteres ikke */
 #define BF_REJECTED_NO_RINGS       2
 #define BF_REJECTED_INVALID_TARGET 3
-#define BF_REJECTED_NO_HITS        4
+#define BF_REJECTED_NO_HITS        4   /* emitteres ikke, reservert */
 #define BF_ERROR_BAD_INPUT         100
 #define BF_ERROR_INTERNAL          101
 

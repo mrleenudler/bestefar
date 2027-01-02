@@ -25,13 +25,31 @@ Alt under er verifisert mot koden 2026-08-07 (`bestefar_ffi.h`, `types.h`,
 
 | Kode | Verdi | Betyr |
 |---|---|---|
-| `BF_OK` | 0 | Analyse lyktes, `hits[]`/`sum_*` er gyldige |
+| `BF_OK` | 0 | Analyse lyktes, `hits[]`/`sum_*` er gyldige. **`n_hits == 0` er et gyldig utfall**, ikke en feil — se under |
 | `BF_REJECTED_NO_SCREEN` | 1 | Definert, **emitteres aldri** — se §5 |
 | `BF_REJECTED_NO_RINGS` | 2 | Fant ingen poengringer |
 | `BF_REJECTED_INVALID_TARGET` | 3 | Kalibreringen ble avvist (delta/ringtall/residual), ELLER treffdeteksjonen fant støy i stedet for markører (kandidat-/treffantall over `hit_max_candidates`/`hit_max_hits`, fra 1.1.0) |
-| `BF_REJECTED_NO_HITS` | 4 | Ingen treff funnet på skiva |
+| `BF_REJECTED_NO_HITS` | 4 | Definert, **emitteres ikke fra 2027-01-02** — tom skive er et svar, se under |
 | `BF_ERROR_BAD_INPUT` | 100 | `image`/`out` var null, eller bildet var tomt |
 | `BF_ERROR_INTERNAL` | 101 | Uventet C++-exception fanget i FFI-laget |
+
+**En tom skive er et svar, ikke en feil (eiers beslutning 2027-01-02, issue
+#27).** `BF_OK` med `n_hits == 0` og `sum_* == 0` betyr at skiva ble funnet og
+at det ikke var treff på den — en bomserie. Kalleren skal vise det som et
+resultat, ikke som «ingenting kom tilbake». `Config::gate_require_hits` er
+**av**; slås den på igjen, får brukeren en feilmelding der hun skulle hatt 0
+poeng. `BF_REJECTED_NO_HITS` står derfor reservert og ubrukt: å fjerne verdien
+ville flyttet tallene under den og vært en ABI-endring, å la den stå er det
+ikke. Samme løsning som `BF_REJECTED_NO_SCREEN` (§5).
+
+**Betingelsen «ringene er funnet» er garantert av POSISJONEN i kjeden, ikke av
+en test.** Når kontrollen når treffporten i `analyze.cpp`, har
+`calibrate_and_refine` og `validate_calibration` begge lyktes, og støyporten
+(`noise_rejected` → `BF_REJECTED_INVALID_TARGET`) er allerede passert. Derfor
+kan 0 treff trygt godtas der, og derfor skiller kjernen fortsatt «skiva er tom»
+fra «deteksjonen fant støy i stedet for markører». **Flyttes porten oppover i
+kjeden, faller garantien bort uten at noe feiler** — da må betingelsen skrives
+som en eksplisitt test i stedet.
 
 **`bf_analyze` kaster aldri over FFI-grensen.** Enhver feil — også en du ikke
 har sett før — kommer ut som `BF_ERROR_INTERNAL`, ikke som en krasjende app.
