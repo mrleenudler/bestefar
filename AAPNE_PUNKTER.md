@@ -1381,6 +1381,35 @@ feile når ingen bånd aksepteres? Det endrer oppførsel på andre bilder enn de
 og kan ikke besluttes i koden alene. Kan fortjene et eget punkt-ID — ikke
 opprettet her for å unngå ID-kollisjon med en parallell instans.
 
+**Hvor ofte fallbacken redder noe: målt 2027-01-02, og svaret er null.**
+`aksepterte=%zu` logges på `outer_circle.cpp:297`, altså *før* sjekken på 314,
+så `n_band == 0` i `_lsb_stages_raw.json` identifiserer nøyaktig de kjøringene
+som gikk inn i grenen. Ingen ny kjøring trengtes.
+
+| Materiale | Kjøringer | Inn i fallbacken | Reddet noe |
+|---|---|---|---|
+| 34 feltbilder × 6 støyvarianter | 204 | **2** | **0** |
+| C1–C10 (oraklet) | 10 | 0 (9–13 bånd hver) | — |
+| T1–T8 | 8 | 0 (8–21 bånd hver) | — |
+
+Begge de to treffene kommer fra **samme bilde**, 124949. Det ene ga en
+plausibel radius (`r_final = 98,5`) og svarte likevel `REJECTED_NO_RINGS`; det
+andre ga den degenererte radien og hang i over fire minutter. Ingen av dem
+produserte et svar som stemmer med fasit.
+
+To ting følger av tabellen. **Oraklet gir null regresjonsvern for grenen** —
+10/10 på `verify_cset_cpp.py` sier ingenting om den, fordi C-settet aldri går
+inn i den. Og på alt materiale som finnes i repoet i dag har fallbacken
+**reddet ingenting**, mens den har kostet én henging. Det er ikke bevis for at
+den aldri redder noe — 204 kjøringer på 34 bilder er et avgrenset utvalg, og
+grenen ble sannsynligvis skrevet mot et bilde som ikke finnes i noen av
+settene. Men bevisbyrden ligger nå hos den som vil beholde den.
+
+*Båndet fallbacken konstruerer er dessuten `[r_peak − 5, r_peak + 5]`, altså
+`[−4,5, 5,5]` når `r_peak = 0,5`: en negativ nedre radiusgrense, som ikke kan
+beskrive noe fysisk. Degenerasjonen er lettere å kjenne igjen på det enn på
+radien alene.*
+
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
 > — `backend_spec.md` §8
