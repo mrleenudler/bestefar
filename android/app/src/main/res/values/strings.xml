@@ -42,8 +42,9 @@
     <string name="result_edit">Korriger skuddmerker</string>
     <string name="result_end_session">Avslutt økt</string>
     <string name="correction_title">Korriger poeng</string>
-    <string name="fail_channel_title">Dele korrigeringen?</string>
-    <string name="fail_channel_body">Vil du sende den korrigerte analysen (med bilde) til feilanalysekanalen? Gjelder kun denne innsendingen.</string>
+    <!-- «Dele korrigeringen?» (fail_channel_title/-body) sto her til
+         2027-01-02. Dialogen lovet en sending ingen sender utførte. Samtykket
+         ligger nå i confirm_send_fail på bekreftelsesskjermen. -->
 
     <!-- Stillingsprompt -->
     <string name="position_prompt_title">Hvilken stilling skjøt du fra?</string>

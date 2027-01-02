@@ -80,7 +80,8 @@ og skriv datoen.
 | Skivevisningen (retning rettet i v0.30) | på telefon · v0.30 | `ScanFrameView.kt` | #12 lukket |
 | OCR leser apparatets poengliste (ML Kit) | bestilt · leste ingenting på enhet 2027-01-02 | `OcrVerifier.kt` | **#25**, ÅP-U1 |
 | «Kontroll av treffene nødvendig» (T1a) | på telefon 2027-01-02 · skjermen kom, med avvik | `ResultActivity.kt` | **#21**, **#23**, #28 |
-| OCR-presedens + «Lagre leste poeng» på T1a-skjermen | bygget v0.39 · ikke på enhet | `ResultActivity.kt` (`renderConfirm`) | **#30** · begrunnelsen mangler fra eier |
+| OCR-presedens + «Lagre leste poeng» på T1a-skjermen | bygget v0.39 · ikke på enhet | `ResultActivity.kt` (`renderConfirm`) | **#30** |
+| Samtykke til feilanalysekanalen | avkrysningsboksen er eneste vei · dialog uten sender fjernet v0.39 | `ResultActivity.kt` (`finishWithOptionalSend`) | — |
 | Kvittering på sendt donasjon («Sendt» / «Lagt i kø») | bygget · v0.39 | `Sync.kt` (`pendingFate`), `MainActivity.kt` | **#24** |
 | Taggen `user_confirmed` på bekreftet donasjon | bygget · begge Fly-maskinene rullet (`[2/2]`, deploy 53273592318, 2027-01-02) | `Sync.kt` (`WIRE_TAGS`) | #19 lukket · **#26** |
 | Port-sammendrag (`gate_summary`) følger donasjonen | bygget klient · ute på server | `Sync.kt`, `failed_analyses.py` | **#20** |

@@ -839,13 +839,9 @@ object Dialogs {
             .show()
     }
 
-    /** Mikrosamtykke for feilanalysekanalen (per innsending, spec §2). */
-    fun failChannelConsent(a: Activity, onAnswer: (Boolean) -> Unit) {
-        AlertDialog.Builder(a)
-            .setTitle(R.string.fail_channel_title)
-            .setMessage(R.string.fail_channel_body)
-            .setPositiveButton(R.string.send) { _, _ -> onAnswer(true) }
-            .setNegativeButton(R.string.no_thanks) { _, _ -> onAnswer(false) }
-            .show()
-    }
+    // `failChannelConsent` — mikrosamtykket for feilanalysekanalen — sto her
+    // til 2027-01-02. Den satte `sendToFailChannel`, som ingen sender leste, og
+    // hadde aldri en kaller fordi `corrected` aldri ble satt av noe. Samtykket
+    // ligger naa i avkrysningsboksen paa bekreftelsesskjermen, som er den
+    // eneste veien til kanalen. Se `ResultActivity.commitAndFinish`.
 }

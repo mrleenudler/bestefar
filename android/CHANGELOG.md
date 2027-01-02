@@ -140,7 +140,7 @@ Blokka er usynlig uten både `DevTools.ENABLED` og `testMode`, og den viser
 forrige serie, så `ocrRan` skiller «leste ingenting» fra «ble aldri kjørt». En
 diagnoseblokk fra feil bilde ville vært verre enn ingen.
 
-### OCR-presedensen og «Lagre leste poeng» er tilbake (#30)
+### OCR-presedensen: avviket i T1a-skjermen er rettet (#30)
 
 `bestefar_UI_spec.md` 108–118 **ble aldri endret**. Den har hele tiden sagt at
 OCR har presedens når den finnes, at de to visningene bytter plass ved uenighet
@@ -148,12 +148,16 @@ OCR har presedens når den finnes, at de to visningene bytter plass ved uenighet
 leste poeng. v0.38 fjernet presedensen og knappen, førte begrunnelsen inn her —
 «valget er brukerens, ikke en ukalibrert heuristikks» — og lot speccen stå.
 
-**Det gjør v0.38-endringen til et spec-brudd, ikke en spec-endring**, og den sto
-slik i en hel runde uten at noen så det. Begrunnelsen fra v0.38 blir stående
-ovenfor; den ble ikke motbevist, den ble overstyrt. **Eiers egen begrunnelse for
-å snu er ikke skrevet inn her, fordi den ikke er gitt** — den hentes fra ham og
-føres inn når den kommer. Å gjette den ville vært å legge ord i munnen på den
-eneste som kan avgjøre spørsmålet.
+**Ingen beslutning er gjort om igjen her.** Presedensen er eiers opprinnelige
+valg (`musingsUI.txt` 124–127) og har stått hele tiden. Bekreftelsesskjermen fra
+v0.38 avvek fra den, og **det er avviket som rettes** — ikke et vedtak som
+reverseres. Derfor står det ingen begrunnelse for en omgjøring nedenfor: det
+finnes ingen omgjøring å begrunne.
+
+Begrunnelsen som står i v0.38-seksjonen lenger nede blir stående, men les den
+for hva den er: **grunnen avviket ble skrevet med, ikke et vedtak som gjaldt.**
+En leser om et halvt år skal kunne se at den forklarer hvorfor skjermen kom til
+å bryte speccen, ikke hvorfor speccen en periode var en annen.
 
 Bekreftelsesskjermen er dermed bygget om:
 
@@ -178,11 +182,35 @@ Bekreftelsesskjermen er dermed bygget om:
 **«Lagre leste poeng» setter `corrected`.** Flagget har ligget ubrukt siden
 blyanten forsvant, og dette er nøyaktig det det betyr: poengene kom fra
 apparatets skjerm, fordi analysen leste feil. Serieloggen viser «· korrigert»
-igjen. Dialogen `failChannelConsent`, som bare utløses av det flagget, har
-dermed også fått sin første kaller — og er straks gjort stille igjen på denne
-veien: bekreftelsesskjermen har allerede stilt spørsmålet med avkrysningsboksen
-sin, og samme spørsmål to ganger på rad med to ulike ordlyder er verre enn
-ingen.
+igjen.
+
+### «Dele korrigeringen?» er fjernet — den lovet en sending ingen utførte
+
+`corrected` utløste én ting: dialogen `Dialogs.failChannelConsent`. Den spurte
+om samtykke til å sende den korrigerte analysen, og **satte et flagg ingen
+sender leste.** `sendToFailChannel` forekommer tre steder — dialogen som setter
+det, og de to linjene i `Model.kt` som skriver og leser det fra JSON. `Sync`
+rører det ikke. Køen fylles bare av `queueDevImage`, som dialoggrenen aldri
+kalte. **Et ja i den dialogen sendte ingenting**, og brukeren fikk beskjed om at
+det var sendt.
+
+Den kunne stå slik fordi **`corrected` aldri ble satt av noe**. Dialogen hadde
+ingen kaller, og dermed heller ingen som kunne se at den løy — `CLAUDE.md` §7.3
+(«kode uten kaller blir aldri verifisert») og invariant 11 i `android/CLAUDE.md`
+(«en knapp som gjelder backend skal ha en sender») i samme konstruksjon. Den ble
+funnet i det «Lagre leste poeng» ble dens første kaller, altså i samme runde som
+den ble fjernet.
+
+Eiers vilkår for fjerningen: **korrigeringen deles bare når brukeren har huket
+av for feilanalyse. Aldri uten samtykke.** Avkrysningsboksen på
+bekreftelsesskjermen er nå den eneste veien til kanalen, og den går gjennom
+`finishWithOptionalSend` → `queueDevImage` → `Sync.queueAndSend`. Et nei
+returnerer før køingen og sender ingenting. Begge veiene er sporet i koden etter
+endringen, ikke antatt.
+
+`sendToFailChannel` blir stående som et *regnskap* over hva som faktisk ble sendt
+for serien. Det er ikke en knapp og lover ingenting; sendingen skjer i linjen
+over.
 
 ### Ikke med i denne runden
 
@@ -190,9 +218,8 @@ ingen.
   enhet. Issuet står åpent.
 - **#27-rekkefølgen.** Fjernes `gate_require_hits` før `SUM 0`-kontrollen finnes
   i klienten, blir en mislykket analyse til «0 poeng» i stedet for en
-  feilmelding. Avveiningen ligger hos eier.
-- **Eiers begrunnelse for å snu om OCR-presedensen (#30).** Feltet står åpent i
-  seksjonen over til han sier noe.
+  feilmelding. Eier har siden avgjort den: begge halvdelene bygges i samme
+  runde, og den står ikke i denne.
 - **Taggen skiller ikke [Forkast] fra [Lagre leste poeng].** Begge sender
   `ocr_mismatch`, som er sant for begge — donasjonen *viser* en uenighet — men
   hva brukeren valgte går tapt. Donasjonen bærer både kjernens og OCRs lister
@@ -251,6 +278,12 @@ køelementer **holdes tilbake** i stedet for å sendes og bli kastet med 422.
 OCR-presedensen ved uenighet («Lagre leste poeng») er dermed borte. Skjermens
 poeng vises fortsatt, men valget er brukerens — ikke en ukalibrert heuristikks.
 Ved enighet (≤ 0,2) oppdaterer OCR sømløst som før.
+
+> **Rettet i v0.39 (#30).** Avsnittet over beskriver et **avvik fra en stående
+> beslutning**, ikke en beslutning. Presedensen var eiers opprinnelige valg og
+> sto uendret i `bestefar_UI_spec.md` 108–118 hele tiden; denne runden brøt den
+> uten å endre speccen. Begrunnelsen får stå, fordi den forklarer hvordan bruddet
+> ble skrevet — men den gjaldt aldri.
 
 ### Feilet analyse: to valg
 

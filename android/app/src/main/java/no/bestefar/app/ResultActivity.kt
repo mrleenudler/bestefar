@@ -164,16 +164,6 @@ class ResultActivity : AppCompatActivity() {
      * og da er dette et eksplisitt ja for akkurat dette bildet.
      */
     private var sendToFail = false
-    /**
-     * Sant naar bekreftelsesskjermen har stilt feilanalyse-spoersmaalet med
-     * avkrysningsboksen sin.
-     *
-     * [commitAndFinish] spoer ellers én gang til, i en dialog, saa snart serien
-     * er merket korrigert — og «Lagre leste poeng» (issue #30) er det foerste
-     * som faktisk setter det flagget. Uten dette ville brukeren faatt samme
-     * spoersmaal to ganger paa rad, med to ulike ordlyder.
-     */
-    private var failChannelAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -872,12 +862,14 @@ class ResultActivity : AppCompatActivity() {
      * skjerm som staar laast mens noen venter paa at det blir deres tur.
      */
     private fun finishWithOptionalSend(r: SeriesRecord, tag: String, after: () -> Unit) {
-        // Avkrysningsboksen er svaret i BEGGE retninger — ogsaa et nei. Se
-        // [failChannelAsked].
-        failChannelAsked = true
+        // ET NEI SENDER INGENTING. Dette er den eneste veien en korrigering kan
+        // naa feilanalysekanalen (se [commitAndFinish]), saa den tidlige
+        // returen ER samtykkevilkaaret, ikke en optimalisering.
         if (!sendToFail) { after(); return }
         // Valget her ER samtykket for dette bildet, uavhengig av den generelle
         // delingsinnstillingen (samme regel som paa den avviste skjermen).
+        // Flagget er et REGNSKAP over hva som faktisk ble sendt for denne
+        // serien; sendingen under er det som gjoer jobben.
         r.sendToFailChannel = true
         queueDevImage(r, tag)
         after()
@@ -1038,14 +1030,18 @@ class ResultActivity : AppCompatActivity() {
         // Etter lagring, så «beste noensinne» måles mot en historikk som
         // inkluderer denne serien.
         pruneGalleryImage(r)
-        if (r.corrected && !r.sendToFailChannel && !failChannelAsked) {
-            Dialogs.failChannelConsent(this) { yes ->
-                if (yes) { r.sendToFailChannel = true; store.updateSeries(r) }
-                consentFlow()
-            }
-        } else {
-            consentFlow()
-        }
+        // DIALOGEN «Dele korrigeringen?» STO HER til 2027-01-02. Den ba om
+        // samtykke og satte `sendToFailChannel` — men ingen sender leste det
+        // flagget, saa et ja sendte ingenting. Den kunne staa slik i tre
+        // versjoner fordi `corrected` aldri ble satt av noe: dialogen hadde
+        // aldri en kaller, og dermed aldri noen som kunne se at den loey.
+        //
+        // Eiers vilkaar da den ble fjernet: korrigeringen deles BARE naar
+        // brukeren har huket av for feilanalyse paa bekreftelsesskjermen, aldri
+        // uten samtykke. Avkrysningsboksen er naa den ENESTE veien ut, via
+        // [finishWithOptionalSend] -> [queueDevImage] -> [Sync.queueAndSend].
+        // Legger du en ny vei, er det den invarianten du maa holde.
+        consentFlow()
     }
 
     /**
