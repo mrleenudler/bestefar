@@ -243,6 +243,30 @@ core/build/bestefar_cli Testsett/C1.jpg            # C++-kjerne, JSON ut
 .venv\Scripts\python.exe _probe_robustness_cpp.py  # perturbasjonsmatrise (se under)
 ```
 
+### Krav til testmateriale (eiers beslutning 2027-01-02)
+
+**Bilder tatt av en PC-skjerm — «bilde av bilde» — skal ikke brukes i
+feilanalyse av deteksjonen. Bare originalfoto av apparatskjermen teller.**
+Eiers beslutning, meldt under telefontesten av v0.38.
+
+Kontrollert samme dag: `Testsett/` inneholder fire slike bilder,
+`PC-screen_1..4.jpg`. De ligger **ikke** i noen fasitfil og leses av **ingen**
+script — `verify_cset.py`/`verify_cset_cpp.py` henter navnene fra
+`hits_truth.txt` (C1–C10), `verify_tset_cpp.py` fra `hits_truth_tset.txt`
+(T1–T8) og `_probe_field_flags.py` fra `hits_truth_felt.txt`. **10/10-kravet er
+derfor ikke bygget på materiale eier har avvist, og ingenting skal lukes.**
+
+De skiller seg mekanisk fra resten av settet: Galaxy S24, 4080×3060, liggende,
+tatt 2026-07-07 — mens hvert eneste orakelbilde er Pixel 7a, 3472×4624,
+stående, fra juni 2026. `PC-screen_1.jpg` er et foto av en PC-skjerm som viser
+`C4.jpg` i en bildeviser, og panelet der viser samme serie som `C4.jpg` selv
+(5 skudd, S-10 46). Fasiten i `hits_truth.txt` ble verifisert 2026-06-30, en uke
+før disse bildene ble tatt, så de kan ikke ha vært kilden til den.
+
+Regelen gjelder framover også: kommer det donerte eller innsendte bilder som
+viser en skjerm som viser et bilde, hører de ikke i `Testsett/` og ikke i en
+fasitfil.
+
 ## Robusthetsrunden 2026-11-11 (kjerne 1.1.0)
 
 Ingen nye bilder fantes; alt under er målt mot `Testsett/` og syntetiske

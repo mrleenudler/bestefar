@@ -212,6 +212,13 @@ brukeren så ingen sum, men porten som ble bygget mot vitrineskap-klassen i
 fram, bare observeres» gjelder fortsatt — dette er én observasjon, og den sier
 ikke hvor ofte tekstil måler høyt.
 
+**Datapunkt nr. 2 i samme klasse (2027-01-02).** Under eiers telefontest av
+v0.38 utløste auto-capture på et **bilde på veggen**. Eiers egne ord: samme
+svakhet i innholdsporten som kurvstolen. Dermed finnes det to observasjoner av
+samme klasse — et rektangulært, flatt, innrammet objekt som ikke er en skive —
+og kurvstolen er ikke lenger et enkelttilfelle. Måletall ble **ikke** lest av
+for veggbildet, så det sier fortsatt ingenting om hvor ofte klassen utløser.
+
 **Tidsgrensens måleformål er innfridd, og svaret er det motsatte av det
 punktet antok.** Avsnittene over sier at en vellykket analyse etter timeout
 ville vært «direkte bevis på at tersklene var for strenge», og at det aldri var
@@ -1116,6 +1123,25 @@ Uavhengig bekreftelse fra en annen vinkel: **telefonen og desktop-CLI-en er
 uenige om 18 av 34 bilder med samme kjerneversjon 1.1.0**, og 12 av
 uenighetene betyr noe for brukeren (godkjent mot avvist, eller ulik sum). De
 to pikselveiene skiller seg bare ved JPEG-dekoder og fargekonvertering.
+
+**En tredje observasjon, fra telefonen i sanntid (2027-01-02).** Under eiers
+telefontest av v0.38 flakket `ring_evidence` av og på på gate-skjermen — en
+verdi som svinger rundt terskelen fra ramme til ramme mens telefonen peker på
+samme motiv. Det er **samme mønster** som dette punktet måler i stillbilder: et
+svar som skifter uten at inngangen endrer seg meningsfullt. Formen er den
+samme som ÅP-K7 beskriver for `glare_frac`.
+
+**Det er et mønster, ikke en påvist felles årsak.** De to kan ha ulik mekanisme:
+sanntidsflimringen kan komme av at motivet faktisk endrer seg mellom rammene
+(håndholdt kamera, autoeksponering, refleks som flytter seg), mens
+±1 LSB-testen holder inngangen fast og likevel får ulike svar. Et arbeid som
+skal lukke dette punktet må **ikke** anta at de er samme sak — viser det seg at
+de er det, er det et funn og ikke en forutsetning.
+
+Verdien hører i auto-capture-porten (ÅP-K1), ikke i analysekjeden dette punktet
+ellers handler om, og terskelen er ikke rørt. Observasjonen er likevel verdt å
+ha her: den er den første av ustabiliteten som ikke krever et eksperiment for
+å se — den er synlig på skjermen mens brukeren står der.
 
 **Mønsteret er rent.** De 11 stabile bildene er i all hovedsak de samme som
 telefon og desktop er enige om, og de samme som ga riktig sum. De ustabile er
