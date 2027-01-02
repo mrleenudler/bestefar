@@ -1410,6 +1410,29 @@ settene. Men bevisbyrden ligger nå hos den som vil beholde den.
 beskrive noe fysisk. Degenerasjonen er lettere å kjenne igjen på det enn på
 radien alene.*
 
+**Eiers beslutning 2027-01-02: la den feile.** `find_outer_circle` returnerer
+nå «fant ingenting» når ingen bånd aksepteres. Bildet avvises ærlig i stedet for
+å henge. Forbeholdet over står som kodekommentar på stedet, ikke bare her.
+
+**Verifisert mot feltmaterialet, ikke mot oraklet** — og det skillet er
+poenget: C-settet går aldri inn i grenen, så 10/10 sier ingenting om endringen.
+Hele serien på 34 bilder × 6 støyvarianter ble kjørt om og sammenlignet kjøring
+for kjøring mot målingen før endringen:
+
+* **Étt bilde av 34 endret svar: 124949**, og bare den ene kjøringen som før
+  gikk i tidsgrense. Den svarer nå `REJECTED_NO_RINGS`. Bildet gikk fra 3 til 2
+  ulike svar — altså marginalt *mer* reproduserbart.
+* **De 33 andre bildene: identiske svar, kjøring for kjøring.**
+* Fordelingen stabil/ustabil er uendret: 10 stabile, 24 ustabile.
+* **Kjøretid: 204 kjøringer, median 1,6 s, tregeste 4,9 s.** Ingen kjøring over
+  5 sekunder. Før endringen var den tregeste >240 s (>600 s i første måling).
+
+Hengingen er altså borte, og ingenting annet flyttet seg. Merk at dette
+*ikke* gjør tidsvakten (#34) unødvendig: fjerningen tar den **kjente** årsaken
+til denne ene hengingen, tidsvakten er vernet mot de ukjente. Eier har bestilt
+begge, og «hengingen er borte» er nøyaktig resonnementet som ville latt den
+neste stå uoppdaget.
+
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
 > — `backend_spec.md` §8

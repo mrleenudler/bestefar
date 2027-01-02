@@ -243,6 +243,23 @@ core/build/bestefar_cli Testsett/C1.jpg            # C++-kjerne, JSON ut
 .venv\Scripts\python.exe _probe_robustness_cpp.py  # perturbasjonsmatrise (se under)
 ```
 
+### Hva oraklet IKKE vokter (målt 2027-01-02)
+
+10/10 på `verify_cset_cpp.py` er kravet for porten, men det er **ikke** et
+generelt regresjonsvern — C-settet når ikke alle grener i koden, og et grønt
+orakel kan derfor se ut som dekning der det ikke finnes noen.
+
+Det konkrete tilfellet: `find_outer_circle` hadde en fallback for «ingen
+aksepterte ringbånd». **C1–C10 har 9–13 aksepterte bånd per bilde og T1–T8 har
+8–21 — ingen av dem går noen gang inn i den grenen.** Da fallbacken ble fjernet
+på eiers beslutning, sa 10/10 derfor ingenting om endringen; den måtte
+verifiseres mot feltmaterialet i stedet (34 bilder × 6 støyvarianter).
+
+**Regelen som følger:** rører du en gren, sjekk om oraklet i det hele tatt når
+den før du melder 10/10 som verifisering. `BF_DEBUG_OUTER` og `BF_DEBUG_STAGES`
+viser hvilke grener et bilde faktisk går igjennom. Et orakel som ikke når
+endringen din, er ikke et svakt bevis — det er ikke noe bevis.
+
 ### Krav til testmateriale (eiers beslutning 2027-01-02)
 
 **Bilder tatt av en PC-skjerm — «bilde av bilde» — skal ikke brukes i

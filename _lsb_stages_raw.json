@@ -29,7 +29,8 @@
     "outer.cy": "2496.648",
     "outer.r": "508.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -56,7 +57,8 @@
     "calib1.cy": "1519.959",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -77,7 +79,8 @@
     "outer.cy": "1495.847",
     "outer.r": "317.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -98,7 +101,8 @@
     "outer.cy": "1523.028",
     "outer.r": "253.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -119,7 +123,8 @@
     "outer.cy": "1495.736",
     "outer.r": "396.100",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -140,7 +145,8 @@
     "outer.cy": "1544.503",
     "outer.r": "290.700",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    }
   ]
  },
@@ -152,7 +158,7 @@
    "REJECTED_NO_RINGS",
    "REJECTED_NO_RINGS",
    "REJECTED_NO_RINGS",
-   "TIDSGRENSE>180s"
+   "REJECTED_NO_RINGS"
   ],
   "rec": [
    {
@@ -174,7 +180,8 @@
     "outer.cy": "845.959",
     "outer.r": "644.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -205,7 +212,8 @@
     "treff.n": "0",
     "treff.avvist": "1",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -226,7 +234,8 @@
     "outer.cy": "3012.327",
     "outer.r": "1157.700",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -247,7 +256,8 @@
     "outer.cy": "780.439",
     "outer.r": "25.500",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -260,17 +270,25 @@
     "outer1.c0x": "103.038",
     "outer1.c0y": "487.411",
     "outer1.n_band": "0",
-    "outer2.n2": "3236",
-    "outer2.c1x": "254.456",
-    "outer2.c1y": "424.917",
-    "outer2.r_final": "98.500",
-    "outer.cx": "865.150",
-    "outer.cy": "1444.716",
-    "outer.r": "334.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
-   {}
+   {
+    "skjerm.funnet": "IKKE",
+    "ramme.w": "3060",
+    "ramme.h": "4080",
+    "extract1.n_nonzero": "926844",
+    "extract1.thr": "75.286",
+    "extract1.n_pts": "321928",
+    "outer1.n1": "321928",
+    "outer1.c0x": "93.724",
+    "outer1.c0y": "456.611",
+    "outer1.n_band": "0",
+    "overlapp.n": "0",
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
+   }
   ]
  },
  {
@@ -309,7 +327,8 @@
     "calib1.cy": "1231.525",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -336,7 +355,8 @@
     "calib1.cy": "1332.194",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -363,7 +383,8 @@
     "calib1.cy": "1335.724",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -390,7 +411,8 @@
     "calib1.cy": "1078.521",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -411,7 +433,8 @@
     "outer.cy": "2322.098",
     "outer.r": "453.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -432,7 +455,8 @@
     "outer.cy": "1274.954",
     "outer.r": "481.100",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    }
   ]
  },
@@ -466,7 +490,8 @@
     "outer.cy": "1376.273",
     "outer.r": "1133.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -487,7 +512,8 @@
     "outer.cy": "1339.378",
     "outer.r": "1167.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -508,7 +534,8 @@
     "outer.cy": "1363.728",
     "outer.r": "1161.100",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -529,7 +556,8 @@
     "outer.cy": "1169.513",
     "outer.r": "974.100",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -550,7 +578,8 @@
     "outer.cy": "539.845",
     "outer.r": "1116.900",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -571,7 +600,8 @@
     "outer.cy": "1420.982",
     "outer.r": "1154.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    }
   ]
  },
@@ -611,7 +641,8 @@
     "calib1.cy": "1445.805",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -638,7 +669,8 @@
     "calib1.cy": "1448.944",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -665,7 +697,8 @@
     "calib1.cy": "1448.641",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -686,7 +719,8 @@
     "outer.cy": "1231.130",
     "outer.r": "192.100",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -713,7 +747,8 @@
     "calib1.cy": "1395.491",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -740,7 +775,8 @@
     "calib1.cy": "1465.852",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    }
   ]
  },
@@ -785,7 +821,8 @@
     "treff.n": "12",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -817,7 +854,8 @@
     "treff.n": "12",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -849,7 +887,8 @@
     "treff.n": "12",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -881,7 +920,8 @@
     "treff.n": "14",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -913,7 +953,8 @@
     "treff.n": "14",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -945,7 +986,8 @@
     "treff.n": "14",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    }
   ]
  },
@@ -979,7 +1021,8 @@
     "outer.cy": "1405.693",
     "outer.r": "1154.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -1011,7 +1054,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "3",
-    "sentrum.n": "2"
+    "sentrum.n": "2",
+    "meta.sek": "4.9"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -1043,7 +1087,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "2",
-    "sentrum.n": "2"
+    "sentrum.n": "2",
+    "meta.sek": "4.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1075,7 +1120,8 @@
     "treff.n": "2",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.4"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -1107,7 +1153,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "4",
-    "sentrum.n": "2"
+    "sentrum.n": "2",
+    "meta.sek": "2.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1139,7 +1186,8 @@
     "treff.n": "2",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.3"
    }
   ]
  },
@@ -1173,7 +1221,8 @@
     "outer.cy": "944.913",
     "outer.r": "803.897",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1194,7 +1243,8 @@
     "outer.cy": "938.889",
     "outer.r": "803.089",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1221,7 +1271,8 @@
     "calib1.cy": "955.563",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1242,7 +1293,8 @@
     "outer.cy": "963.871",
     "outer.r": "824.054",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1263,7 +1315,8 @@
     "outer.cy": "944.138",
     "outer.r": "850.335",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1284,7 +1337,8 @@
     "outer.cy": "943.986",
     "outer.r": "853.025",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    }
   ]
  },
@@ -1329,7 +1383,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1361,7 +1416,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1393,7 +1449,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1425,7 +1482,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1457,7 +1515,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1489,7 +1548,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    }
   ]
  },
@@ -1534,7 +1594,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1566,7 +1627,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1598,7 +1660,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1630,7 +1693,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1662,7 +1726,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1694,7 +1759,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    }
   ]
  },
@@ -1734,7 +1800,8 @@
     "calib1.cy": "682.330",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1761,7 +1828,8 @@
     "calib1.cy": "684.203",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1793,7 +1861,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "1"
+    "sentrum.n": "1",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1820,7 +1889,8 @@
     "calib1.cy": "684.286",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1847,7 +1917,8 @@
     "calib1.cy": "683.518",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1868,7 +1939,8 @@
     "outer.cy": "690.559",
     "outer.r": "774.925",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    }
   ]
  },
@@ -1913,7 +1985,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1934,7 +2007,8 @@
     "outer.cy": "841.761",
     "outer.r": "809.459",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1955,7 +2029,8 @@
     "outer.cy": "853.801",
     "outer.r": "792.308",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -1982,7 +2057,8 @@
     "calib1.cy": "849.738",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2003,7 +2079,8 @@
     "outer.cy": "842.179",
     "outer.r": "793.785",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2035,7 +2112,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    }
   ]
  },
@@ -2069,7 +2147,8 @@
     "outer.cy": "804.231",
     "outer.r": "733.593",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2101,7 +2180,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2122,7 +2202,8 @@
     "outer.cy": "799.889",
     "outer.r": "720.963",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2154,7 +2235,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2181,7 +2263,8 @@
     "calib1.cy": "827.737",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2202,7 +2285,8 @@
     "outer.cy": "824.466",
     "outer.r": "743.528",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    }
   ]
  },
@@ -2247,7 +2331,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2279,7 +2364,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2311,7 +2397,8 @@
     "treff.n": "2",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2343,7 +2430,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2375,7 +2463,8 @@
     "treff.n": "2",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2407,7 +2496,8 @@
     "treff.n": "2",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    }
   ]
  },
@@ -2452,7 +2542,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2484,7 +2575,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2516,7 +2608,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2548,7 +2641,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2580,7 +2674,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2612,7 +2707,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    }
   ]
  },
@@ -2657,7 +2753,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2689,7 +2786,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2721,7 +2819,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2753,7 +2852,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2785,7 +2885,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -2817,7 +2918,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    }
   ]
  },
@@ -2862,7 +2964,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2894,7 +2997,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2926,7 +3030,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2958,7 +3063,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -2990,7 +3096,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3022,7 +3129,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    }
   ]
  },
@@ -3067,7 +3175,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3099,7 +3208,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3131,7 +3241,8 @@
     "treff.n": "10",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3152,7 +3263,8 @@
     "outer.cy": "1367.523",
     "outer.r": "763.300",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3184,7 +3296,8 @@
     "treff.n": "21",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -3211,7 +3324,8 @@
     "calib1.cy": "1353.313",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    }
   ]
  },
@@ -3251,7 +3365,8 @@
     "calib1.cy": "687.405",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3283,7 +3398,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "2",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3315,7 +3431,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "3",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3347,7 +3464,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "2",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3379,7 +3497,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3411,7 +3530,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    }
   ]
  },
@@ -3456,7 +3576,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3488,7 +3609,8 @@
     "treff.n": "4",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3520,7 +3642,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3552,7 +3675,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3584,7 +3708,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3616,7 +3741,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    }
   ]
  },
@@ -3650,7 +3776,8 @@
     "outer.cy": "1112.875",
     "outer.r": "1454.293",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3677,7 +3804,8 @@
     "calib1.cy": "1089.590",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3709,7 +3837,8 @@
     "treff.n": "21",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3730,7 +3859,8 @@
     "outer.cy": "563.676",
     "outer.r": "133.505",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3751,7 +3881,8 @@
     "outer.cy": "551.444",
     "outer.r": "154.044",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3772,7 +3903,8 @@
     "outer.cy": "1141.592",
     "outer.r": "911.317",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    }
   ]
  },
@@ -3817,7 +3949,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "2",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3838,7 +3971,8 @@
     "outer.cy": "665.050",
     "outer.r": "747.591",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3870,7 +4004,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3891,7 +4026,8 @@
     "outer.cy": "686.841",
     "outer.r": "764.422",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3923,7 +4059,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -3955,7 +4092,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    }
   ]
  },
@@ -4000,7 +4138,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4032,7 +4171,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4064,7 +4204,8 @@
     "treff.n": "6",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4096,7 +4237,8 @@
     "treff.n": "5",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4128,7 +4270,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4149,7 +4292,8 @@
     "outer.cy": "836.767",
     "outer.r": "703.162",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    }
   ]
  },
@@ -4183,7 +4327,8 @@
     "outer.cy": "899.383",
     "outer.r": "796.650",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4204,7 +4349,8 @@
     "outer.cy": "876.810",
     "outer.r": "771.233",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4236,7 +4382,8 @@
     "treff.n": "10",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4257,7 +4404,8 @@
     "outer.cy": "894.781",
     "outer.r": "802.942",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4284,7 +4432,8 @@
     "calib1.cy": "892.201",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4311,7 +4460,8 @@
     "calib1.cy": "891.438",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    }
   ]
  },
@@ -4356,7 +4506,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4388,7 +4539,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4420,7 +4572,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4452,7 +4605,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4484,7 +4638,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4516,7 +4671,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "1",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    }
   ]
  },
@@ -4550,7 +4706,8 @@
     "outer.cy": "773.905",
     "outer.r": "423.128",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4571,7 +4728,8 @@
     "outer.cy": "783.356",
     "outer.r": "821.115",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4592,7 +4750,8 @@
     "outer.cy": "773.359",
     "outer.r": "782.048",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4613,7 +4772,8 @@
     "outer.cy": "836.220",
     "outer.r": "712.259",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4634,7 +4794,8 @@
     "outer.cy": "750.699",
     "outer.r": "795.915",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4655,7 +4816,8 @@
     "outer.cy": "772.635",
     "outer.r": "423.588",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.2"
    }
   ]
  },
@@ -4695,7 +4857,8 @@
     "calib1.cy": "1474.774",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -4722,7 +4885,8 @@
     "calib1.cy": "1475.074",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -4749,7 +4913,8 @@
     "calib1.cy": "1475.186",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -4776,7 +4941,8 @@
     "calib1.cy": "1472.345",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -4803,7 +4969,8 @@
     "calib1.cy": "1474.170",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "IKKE",
@@ -4830,7 +4997,8 @@
     "calib1.cy": "1475.256",
     "calib1.port": "AVVIST",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    }
   ]
  },
@@ -4864,7 +5032,8 @@
     "outer.cy": "1909.190",
     "outer.r": "1244.506",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4885,7 +5054,8 @@
     "outer.cy": "826.400",
     "outer.r": "1210.417",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4906,7 +5076,8 @@
     "outer.cy": "826.076",
     "outer.r": "869.179",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4927,7 +5098,8 @@
     "outer.cy": "879.151",
     "outer.r": "1356.641",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4948,7 +5120,8 @@
     "outer.cy": "825.090",
     "outer.r": "848.444",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -4969,7 +5142,8 @@
     "outer.cy": "833.449",
     "outer.r": "846.451",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.4"
    }
   ]
  },
@@ -5013,7 +5187,8 @@
     "treff.n": "0",
     "treff.avvist": "1",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5034,7 +5209,8 @@
     "outer.cy": "490.744",
     "outer.r": "137.844",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5055,7 +5231,8 @@
     "outer.cy": "2120.873",
     "outer.r": "1348.112",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5076,7 +5253,8 @@
     "outer.cy": "642.231",
     "outer.r": "279.161",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.0"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5097,7 +5275,8 @@
     "outer.cy": "927.990",
     "outer.r": "1248.784",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5118,7 +5297,8 @@
     "outer.cy": "628.703",
     "outer.r": "827.397",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.1"
    }
   ]
  },
@@ -5163,7 +5343,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5195,7 +5376,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5227,7 +5409,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5259,7 +5442,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5291,7 +5475,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5323,7 +5508,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    }
   ]
  },
@@ -5368,7 +5554,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5400,7 +5587,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.5"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5432,7 +5620,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5464,7 +5653,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5496,7 +5686,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5528,7 +5719,8 @@
     "treff.n": "1",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    }
   ]
  },
@@ -5573,7 +5765,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5605,7 +5798,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5637,7 +5831,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5669,7 +5864,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5701,7 +5897,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.8"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5733,7 +5930,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    }
   ]
  },
@@ -5778,7 +5976,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5810,7 +6009,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5842,7 +6042,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "2.1"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5874,7 +6075,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.9"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5906,7 +6108,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.7"
    },
    {
     "skjerm.funnet": "funnet",
@@ -5938,7 +6141,8 @@
     "treff.n": "3",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "0"
+    "sentrum.n": "0",
+    "meta.sek": "1.6"
    }
   ]
  },
@@ -5983,7 +6187,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "1"
+    "sentrum.n": "1",
+    "meta.sek": "2.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -6015,7 +6220,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "1"
+    "sentrum.n": "1",
+    "meta.sek": "2.4"
    },
    {
     "skjerm.funnet": "funnet",
@@ -6047,7 +6253,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "1"
+    "sentrum.n": "1",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -6079,7 +6286,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "2"
+    "sentrum.n": "2",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -6111,7 +6319,8 @@
     "treff.n": "8",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "2"
+    "sentrum.n": "2",
+    "meta.sek": "2.3"
    },
    {
     "skjerm.funnet": "funnet",
@@ -6143,7 +6352,8 @@
     "treff.n": "7",
     "treff.avvist": "0",
     "overlapp.n": "0",
-    "sentrum.n": "1"
+    "sentrum.n": "1",
+    "meta.sek": "2.7"
    }
   ]
  }

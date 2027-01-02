@@ -27,6 +27,7 @@ Kjoer:  .venv\\Scripts\\python.exe _probe_lsb_stages.py [R] [filter]
 import os
 import re
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -138,12 +139,18 @@ def run_one(path):
     env = dict(os.environ)
     env.update(BF_DEBUG_STAGES="1", BF_DEBUG_OUTER="1",
                BF_DEBUG_RINGS="1", BF_DEBUG_HITS="1")
+    t0 = time.time()
     try:
         p = subprocess.run([str(CLI), str(path)], capture_output=True, text=True,
                            timeout=RUN_TIMEOUT, env=env, errors="replace")
     except subprocess.TimeoutExpired:
-        return {}, "__TIMEOUT__"
-    return parse(p.stderr), p.stdout.strip()
+        return {("meta", "sek"): "%.1f" % (time.time() - t0)}, "__TIMEOUT__"
+    rec = parse(p.stderr)
+    # Kjoeretid per kjoering. En stoeyvariant som tar to stoerrelsesordener
+    # lengre enn naboen er like mye manglende reproduserbarhet som et annet
+    # svar - og paa telefonen verre, fordi auto-capture har et 8-sekundersvindu.
+    rec[("meta", "sek")] = "%.1f" % (time.time() - t0)
+    return rec, p.stdout.strip()
 
 
 def verdict(stdout):

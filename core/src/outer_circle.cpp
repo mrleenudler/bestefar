@@ -311,12 +311,34 @@ std::optional<OuterCircle> detect_outer_circle(const cv::Mat& img_bgr, const Con
     auto points2_raw = extract_edge_points(g.mag, g.ux, g.uy, cfg);
     if (!points2_raw) return std::nullopt;
 
+    // Ingen aksepterte ringbaand betyr at skiva ikke ble funnet, og det skal
+    // rapporteres som det. Eiers beslutning 2027-01-02 (AAP-K8, issue #32).
+    //
+    // Her sto det foer en fallback som tok histogrammets sterkeste bin og bygde
+    // ett syntetisk baand av den. Naar histogrammet ikke hadde noen reell topp,
+    // ble argmax bin 0, og baandet ble [r_peak - 5, r_peak + 5] = [-4,5, 5,5]
+    // med r_peak = 0,5 - en negativ nedre radiusgrense, som ikke kan beskrive
+    // noe fysisk. Den degenererte radien (1,70 px i helbilderammen) gikk videre
+    // som SUKSESS, og calibrate_and_refine terminerte ikke i brukbar tid:
+    // >240 s mot 1,2-1,7 s for nabovariantene av samme bilde.
+    //
+    // MAALT foer fjerningen: av 204 kjoeringer over 34 feltbilder gikk 2 inn i
+    // grenen, begge fra samme bilde, og INGEN traff fasit - heller ikke den ene
+    // som fikk en plausibel radius (r_final = 98,5) og likevel endte i
+    // REJECTED_NO_RINGS. C1-C10 og T1-T8 gaar aldri inn i grenen (9-13 og 8-21
+    // aksepterte baand per bilde), saa **oraklet vokter ikke denne linja**:
+    // 10/10 paa verify_cset_cpp.py sier ingenting om den.
+    //
+    // HVA SOM IKKE BLE MAALT: 204 kjoeringer paa 34 bilder er et avgrenset
+    // utvalg, og grenen ble sannsynligvis skrevet mot et bilde som ikke finnes
+    // i noen av de tre settene. Ser du et bilde bli avvist her som burde vaert
+    // godkjent, er det dette utvalget som var for smalt - ikke en ukjent
+    // aarsak. Da er baandsoeket i select_accepted_peaks stedet aa se, ikke en
+    // ny fallback her.
     if (accepted.empty()) {
-        int am = 0;
-        for (int i = 1; i < static_cast<int>(hist1_s.size()); ++i)
-            if (hist1_s[i] > hist1_s[am]) am = i;
-        const double r_peak = (am + 0.5) * cfg.outer_circle_r_bin_px;
-        accepted = {{r_peak, r_peak - 5, r_peak + 5}};
+        if (outer_debug())
+            std::fprintf(stderr, "OUTER: ingen aksepterte baand -> NO_RINGS\n");
+        return std::nullopt;
     }
 
     double r_outer = 0;
