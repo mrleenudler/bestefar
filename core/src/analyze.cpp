@@ -19,7 +19,16 @@
 // Formaalet er aa se HVILKET stadium som foerst gir et DISKRET sprang naar
 // bildet forstyrres med +-1 LSB, til forskjell fra kontinuerlig drift.
 static bool stages_debug() {
-    static const bool on = std::getenv("BF_DEBUG_STAGES") != nullptr;
+    static const bool on = [] {
+        bool v = std::getenv("BF_DEBUG_STAGES") != nullptr;
+        // Ubuffret stderr naar loggen er paa. Mot en fil er stderr blokkbuffret,
+        // og bufferet gaar tapt hvis prosessen drepes - da ser en hengt kjoering
+        // ut som om den aldri kom i gang. Maalt 2027-01-02: normal kjoering
+        // skriver 1215 tegn, drept etter 1 s skriver 0. Uten dette er en tom
+        // logg et fravaer av bevis som lett leses som bevis paa fravaer.
+        if (v) std::setvbuf(stderr, nullptr, _IONBF, 0);
+        return v;
+    }();
     return on;
 }
 
@@ -175,6 +184,8 @@ AnalyzeResult analyze_target(const cv::Mat& img_bgr, const Config& cfg,
     }
 
     try {
+        if (stages_debug())
+            std::fprintf(stderr, "STAGE start: %dx%d\n", img_bgr.cols, img_bgr.rows);
         if (cfg.screen_rectify_enable) {
             auto screen = rectify_to_screen(img_bgr, cfg);
             if (stages_debug())

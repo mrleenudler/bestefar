@@ -1334,6 +1334,53 @@ med minst tre foto per uendret serie og avlest panelfasit per bilde. Issue #33
 erstatter den ikke: det gir et *mål* på den marginale klassen, mens
 bestillingen gir *oppløsning* i den stabile.
 
+**Målingen er gjort 2027-01-02 (#32). Omslaget sitter i ringkalibreringen.**
+34 feltbilder, 6 kjøringer hver. 10 stabile, 24 ustabile. Av de 24 skiller 14
+lag ved at `calibrate_and_refine` returnerer ingenting i noen kjøringer og en
+kalibrering i andre, 1 ved at `validate_calibration` slår om, og 8 når slutten
+i alle kjøringer med omslaget nedstrøms. Overlappsøket og porten for antall
+treff — de to opprinnelig mistenkte — står for 2 bilder til sammen. Utfallene
+fordeler seg på 16 «godkjent mot avvist» og 8 «ulikt treffantall»; ingen bilder
+har *bare* sum-avvik, men fire har det inne i antallsklassen (133843 gir ved 12
+treff summene 59, 65 og 69 — hele poeng, ikke desimalstøy). Rapport og forslag:
+`til_utvikler_v09.md`. Rådata: `_lsb_stages_raw.json`.
+
+*Forbehold som hører til tallet:* målingen sammenligner status, antall og
+**heltallssum**. To kjøringer like der, men ulike i desimalene, telles som samme
+svar. De 10 stabile er derfor stabile på heltallssummen — desimalklassen er
+ikke utelukket, bare ikke målt.
+
+*Hypotesen om ytre sirkel er prøvd og holdt ikke.* Radius spenner 25–1158 px
+mellom kjøringer av samme bilde, men skiller godkjent fra avvist fullstendig i
+bare 4 av 15 bilder — og **stabile bilder har også voldsom radiusustabilitet**:
+134508 spenner 122 % av radien sin og gir samme svar alle seks gangene. En
+variabel som svinger voldsomt på et stabilt bilde kan ikke være det som gjør
+ustabile bilder ustabile. Kalibreringen absorberer den normalt.
+
+**Et eget funn fra samme måling: én støyvariant henger i over fire minutter.**
+På 124949 bruker én av seks varianter >240 s (første måling: >600 s) der de fem
+andre bruker 1,2–1,7 s. Verifisert at det ikke er instrumenteringen — identisk
+tid med og uten debug-flagg. Lokalisert til ringkalibreringen, og årsaken er
+kjedet over den:
+
+1. `select_accepted_peaks` aksepterer **null** ringbånd — skiva ble ikke funnet.
+2. Fallbacken i `outer_circle.cpp:314` behandler det fraværet som «bruk
+   histogrammets sterkeste bin». Her er argmax bin 0, som gir
+   `r_peak = 0,5 · r_bin_px = 0,5`, altså en degenerert sirkel.
+3. `find_outer_circle` returnerer **suksess** med r = 1,70 px i helbilderammen
+   (0,5 delt på skala 0,29412) i stedet for `nullopt`.
+4. `calibrate_and_refine` får den degenererte radien og terminerer ikke i
+   brukbar tid.
+
+Dette er §7.3-regelen om at en fallback-kjede som behandler en feil som et
+fravær skjuler feilen — her gjør den en deteksjonsfeil om til en henging.
+**Auto-capture har et 8-sekundersvindu**, så dette rammer appen hardere enn et
+feil svar: et feil svar kan brukeren se og forkaste, en app som henger kan hun
+ikke gjøre noe med. **Avgjørelsen som må tas av eier:** skal `find_outer_circle`
+feile når ingen bånd aksepteres? Det endrer oppførsel på andre bilder enn dette,
+og kan ikke besluttes i koden alene. Kan fortjene et eget punkt-ID — ikke
+opprettet her for å unngå ID-kollisjon med en parallell instans.
+
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
 > — `backend_spec.md` §8

@@ -312,6 +312,21 @@ må holdes fra hverandre:
 * **hvilket felt som deler kjøringene likt som svaret.** Et felt kan svinge
   voldsomt uten å være årsaken, og det er dette skillet målingen finnes for
 
+**Testen har ingen kraft når alle R svarene er ulike.** Da er svarpartisjonen
+bare energrupper, og *ethvert* felt med R ulike verdier «deler likt» — altså
+nesten alle kontinuerlige felt under støy. Første versjon av proben rapporterte
+derfor `extract1.n_nonzero` som årsak på tre bilder, hvilket tilfeldigvis
+bekreftet hypotesen som da var gjeldende. Proben utelater nå testen for de
+bildene og merker dem som maksimalt ustabile, i stedet for å rapportere en
+degenerert match som funn.
+
+**Stderr er ubuffret når `BF_DEBUG_STAGES` er på.** Mot en fil er stderr
+blokkbuffret, og bufferet går tapt hvis prosessen drepes. En hengt kjøring så
+derfor ut som om den aldri kom i gang: loggen var tom. Kontrollmålt 2027-01-02
+— normal kjøring skriver 1215 tegn, samme kjøring drept etter 1 s skriver 0.
+`STAGE start` logges helt først i `analyze_target`, før skjermdeteksjonen, slik
+at «hang før noe skjedde» kan skilles fra «hang i første steg».
+
 ## Robusthetsrunden 2026-11-11 (kjerne 1.1.0)
 
 Ingen nye bilder fantes; alt under er målt mot `Testsett/` og syntetiske
