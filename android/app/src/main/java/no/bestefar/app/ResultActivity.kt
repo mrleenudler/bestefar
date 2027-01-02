@@ -164,6 +164,16 @@ class ResultActivity : AppCompatActivity() {
      * og da er dette et eksplisitt ja for akkurat dette bildet.
      */
     private var sendToFail = false
+    /**
+     * Sant naar bekreftelsesskjermen har stilt feilanalyse-spoersmaalet med
+     * avkrysningsboksen sin.
+     *
+     * [commitAndFinish] spoer ellers én gang til, i en dialog, saa snart serien
+     * er merket korrigert — og «Lagre leste poeng» (issue #30) er det foerste
+     * som faktisk setter det flagget. Uten dette ville brukeren faatt samme
+     * spoersmaal to ganger paa rad, med to ulike ordlyder.
+     */
+    private var failChannelAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -685,6 +695,28 @@ class ResultActivity : AppCompatActivity() {
     }
 
     /**
+     * Én navngitt poengliste med SIN EGEN sum, slik bekreftelsesskjermen
+     * stabler dem (issue #30).
+     *
+     * Summen hoerer til listen over seg og regnes av de samme tallene. Det er
+     * hele poenget: «totalen regnes av det som vises, saa liste og sum aldri
+     * spriker» (UI-spec 108-118) holder bare saa lenge hver sum har én liste
+     * aa svare for.
+     */
+    private fun pointsList(title: String, values: List<Double>): LinearLayout {
+        val col = pointsColumn(title, values, 17f)
+        col.addView(TextView(this).apply {
+            text = getString(R.string.result_points_prefix,
+                values.sumOf { floor(it).toInt().coerceIn(0, 10) }, values.sum())
+            textSize = 19f
+            gravity = Gravity.END
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, Ui.dp(this@ResultActivity, 4), 0, 0)
+        })
+        return col
+    }
+
+    /**
      * «Mitt gjennomsnitt for denne stillingen» — sesong + totalt, brutt ned kun
      * på stilling (musingsUI runde 8). Tar med gjeldende serie selv om den ennå
      * ikke er lagret, så snittet stemmer med det som vises.
@@ -737,29 +769,23 @@ class ResultActivity : AppCompatActivity() {
             })
         }
 
-        // Appens poeng, og skjermens ved siden av naar OCR leste noe. To lister
-        // som staar sammen er det brukeren faktisk skal sammenligne.
-        // Kolonnene deler bredden med vekt, og overskriftene brytes heller enn
-        // aa bli klippet (issue #21: eier saa «Appe» der strengen sier «Appens
-        // poeng»). Uten vekt maales barna etter tur, og den siste faar bare det
-        // som er igjen — med to overskrifter paa 17sp er det ikke nok paa en
-        // smal skjerm eller med stor systemskrift.
-        val lists = Ui.row(this)
-        val colParams = { LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        lists.addView(pointsColumn(getString(R.string.confirm_app_points),
-            r.shots.map { it.decimal }.sorted(), 17f), colParams())
+        // OCR OEVERST, «Identifiserte treff» NEDERST — UI-spec 108-118, som
+        // aldri ble endret. v0.38 satte dem side om side med appens kolonne
+        // foerst; det var et spec-BRUDD, ikke en spec-endring (issue #30).
+        // Rekkefoelgen BAERER presedensen: listen oeverst er den som gjelder
+        // naar de to ikke er enige.
+        //
+        // Hver liste har sin EGEN sum rett under seg. Den felles summen v0.38
+        // viste, regnet av appens treff, hoerte til noeyaktig én av listene uten
+        // aa si hvilken — samme «liste og sum spriker»-felle som speccen
+        // forbyr, bare flyttet ett hakk ut.
         ocrScores?.let {
-            lists.addView(pointsColumn(getString(R.string.confirm_screen_points), it, 17f),
-                colParams())
+            content.addView(pointsList(getString(R.string.confirm_screen_points), it),
+                Ui.matchWrap(12, this))
         }
-        content.addView(lists, Ui.matchWrap(12, this))
-        content.addView(TextView(this).apply {
-            val shown = r.shots.map { it.decimal }
-            text = getString(R.string.result_points_prefix,
-                shown.sumOf { floor(it).toInt().coerceIn(0, 10) }, shown.sum())
-            textSize = 22f
-        })
+        content.addView(pointsList(getString(R.string.confirm_detected_points),
+            detectedScores.ifEmpty { r.shots.map { it.decimal } }.sorted()),
+            Ui.matchWrap(12, this))
 
         // Valget om aa sende. Starter paa bildedelings-innstillingen: har
         // brukeren allerede sagt ja til aa dele bilder, er den huket av; ellers
@@ -773,8 +799,13 @@ class ResultActivity : AppCompatActivity() {
         })
         content.addView(Ui.hint(this, getString(R.string.confirm_send_fail_hint)))
 
-        val btnRow = Ui.row(this)
-        btnRow.addView(MaterialButton(this, null,
+        // TRE valg (eiers beslutning 2027-01-02): Forkast / Bruk treffene /
+        // Lagre leste poeng, i den rekkefoelgen. De staar UNDER hverandre, ikke
+        // paa rad: «Lagre leste poeng» er sytten tegn, og tre knapper paa én
+        // rad er noeyaktig oppsettet som ga «Appe» der strengen sa «Appens
+        // poeng» (issue #21). Full bredde hver, saa ingen tekst kan klippes.
+        val btns = Ui.col(this, 0)
+        btns.addView(MaterialButton(this, null,
             com.google.android.material.R.attr.borderlessButtonStyle).apply {
             text = getString(R.string.discard)
             setOnClickListener {
@@ -786,9 +817,9 @@ class ResultActivity : AppCompatActivity() {
                     goHome()
                 }
             }
-        })
-        btnRow.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        btnRow.addView(MaterialButton(this).apply {
+        }, Ui.matchWrap(0, this))
+        btns.addView(MaterialButton(this, null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = getString(R.string.confirm_use_hits)
             setOnClickListener {
                 isEnabled = false
@@ -797,8 +828,26 @@ class ResultActivity : AppCompatActivity() {
                 // blir staaende i koeen til den gjoer det - se Sync.WIRE_TAGS.
                 finishWithOptionalSend(r, Sync.TAG_USER_CONFIRMED) { saveAndFinish() }
             }
-        })
-        content.addView(btnRow, Ui.matchWrap(16, this))
+        }, Ui.matchWrap(8, this))
+        // Fylt knapp = det speccen sier gjelder naar OCR finnes. Den vises bare
+        // naar det FINNES leste poeng: paa en ren tidsgrense-capture uten OCR
+        // er det ingenting aa lagre, og en knapp uten innhold er verre enn
+        // ingen knapp.
+        ocrScores?.let { ocr ->
+            btns.addView(MaterialButton(this).apply {
+                text = getString(R.string.confirm_save_read)
+                setOnClickListener {
+                    isEnabled = false
+                    // Skjermens poeng ER serien naa. Det er noeyaktig det
+                    // «korrigert» betyr i serieloggen, og flagget har ligget
+                    // ubrukt siden blyanten forsvant.
+                    applyScores(ocr)
+                    r.corrected = true
+                    finishWithOptionalSend(r, Sync.TAG_OCR_MISMATCH) { saveAndFinish() }
+                }
+            }, Ui.matchWrap(8, this))
+        }
+        content.addView(btns, Ui.matchWrap(16, this))
     }
 
     /** Hvorfor denne skjermen kom. To uavhengige grunner, begge kan gjelde. */
@@ -823,9 +872,13 @@ class ResultActivity : AppCompatActivity() {
      * skjerm som staar laast mens noen venter paa at det blir deres tur.
      */
     private fun finishWithOptionalSend(r: SeriesRecord, tag: String, after: () -> Unit) {
+        // Avkrysningsboksen er svaret i BEGGE retninger — ogsaa et nei. Se
+        // [failChannelAsked].
+        failChannelAsked = true
         if (!sendToFail) { after(); return }
         // Valget her ER samtykket for dette bildet, uavhengig av den generelle
         // delingsinnstillingen (samme regel som paa den avviste skjermen).
+        r.sendToFailChannel = true
         queueDevImage(r, tag)
         after()
     }
@@ -985,7 +1038,7 @@ class ResultActivity : AppCompatActivity() {
         // Etter lagring, så «beste noensinne» måles mot en historikk som
         // inkluderer denne serien.
         pruneGalleryImage(r)
-        if (r.corrected && !r.sendToFailChannel) {
+        if (r.corrected && !r.sendToFailChannel && !failChannelAsked) {
             Dialogs.failChannelConsent(this) { yes ->
                 if (yes) { r.sendToFailChannel = true; store.updateSeries(r) }
                 consentFlow()

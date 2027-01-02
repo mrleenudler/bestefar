@@ -87,7 +87,7 @@ nedtelling *under* capturen: samme grønne ramme, samme blits.
 
 **Forskjellen kommer etterpå, fra v0.38.** Et tidsgrense-bilde går aldri rett til
 et vanlig resultatkort — det går til «Kontroll av treffene nødvendig» (§2), der
-tallene står ved siden av fotoet og må bekreftes. Felttesten 2026-12-29 målte
+tallene står under fotoet og må bekreftes. Felttesten 2026-12-29 målte
 hvorfor: av ni tidsgrense-capturer på banen ga fire feil sum vist som gyldig,
 verst 6 treff og 52 poeng på en skive apparatet selv viste som tom.
 
@@ -234,10 +234,11 @@ flowchart TD
         OCR -->|"Mismatch > 0,2<br/>eller CountMismatch"| KONF
         TID{"Bildet tatt på<br/>tidsgrensen?"}
         TID -->|"nei"| P1["Poenglista:<br/>OCR i skjermrekkefølge, ellers<br/>detekterte stigende<br/>Ikke lagre · OK"]
-        TID -->|"ja"| KONF["«Kontroll av treffene nødvendig»<br/>fotoet med treffene oppå<br/>appens poeng · skjermens poeng<br/>⌷ Send bildet til feilanalyse<br/>Forkast · Bruk treffene"]
+        TID -->|"ja"| KONF["«Kontroll av treffene nødvendig»<br/>fotoet med treffene oppå<br/>skjermens poeng + egen sum (øverst)<br/>identifiserte treff + egen sum (nederst)<br/>⌷ Send bildet til feilanalyse<br/>Forkast · Bruk treffene · Lagre leste poeng"]
         SAVE{"Lagre"}
         P1 --> SAVE
         KONF -->|"Bruk treffene<br/>tagg user_confirmed"| SAVE
+        KONF -->|"Lagre leste poeng<br/>bare når OCR leste noe<br/>OCR-poengene lagres, corrected<br/>tagg ocr_mismatch"| SAVE
         SAVE --> DUP{"Lik forrige serie?<br/>poeng < 0,05 OG treffpunkter ≤ 0,1 p"}
         DUP -->|"ja"| DUPQ["«Lik forrige serie»<br/>lagre likevel?"]
         DUP -->|"nei"| STORE

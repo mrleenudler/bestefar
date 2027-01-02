@@ -327,8 +327,11 @@
     <string name="donate_accept">Godta</string>
     <string name="donate_decline">Avvis</string>
 
-    <!-- OCR-finpussing (tekst oppdatert i musingsUI runde 10) -->
-    <string name="ocr_mismatch">Appen og skjermen leser ikke de samme poengene.</string>
+    <!-- OCR-finpussing (tekst oppdatert i musingsUI runde 10, og igjen i
+         runde 15 / issue #30: eiers ordlyd, skrivefeilen «rikitg» rettet etter
+         hans beskjed 2027-01-02). Teksten SIER at appen leste feil, ikke at de
+         to er uenige — det følger av at OCR har presedens. -->
+    <string name="ocr_mismatch">Appen klarte ikke å se poengene riktig.\nVil du lagre serien likevel?</string>
     <!-- Felles «nei takk» på de tre skjermene der noe skal kontrolleres.
          «Ikke lagre» (result_discard) hører til det vanlige resultatkortet. -->
     <string name="discard">Forkast</string>
@@ -346,9 +349,14 @@
          tatt på tidsgrensen, eller når appen og skjermen er uenige. -->
     <string name="confirm_title">Kontroll av treffene nødvendig</string>
     <string name="confirm_reason_timeout">Appen klarte ikke å låse på skiva, så bildet ble tatt på tid. Sammenlign treffene med apparatet før du bruker dem.</string>
-    <string name="confirm_app_points">Appens poeng</string>
+    <!-- Navnet speccen bruker på den nedre visningen (UI-spec 108–118). Het
+         «Appens poeng» i v0.38, da de to listene sto side om side. -->
+    <string name="confirm_detected_points">Identifiserte treff</string>
     <string name="confirm_screen_points">Skjermens poeng</string>
     <string name="confirm_use_hits">Bruk treffene</string>
+    <!-- Eiers ordlyd (musingsUI runde 15, issue #30). Lagrer serien med
+         poengene OCR leste av apparatets skjerm, ikke appens egne treff. -->
+    <string name="confirm_save_read">Lagre leste poeng</string>
     <string name="confirm_send_fail">Send bildet til feilanalyse</string>
     <string name="confirm_send_fail_hint">Bildet hjelper oss å rette opp i akkurat denne typen feil. Det inneholder ingenting om deg.</string>
     <string name="confirm_photo_desc">Bildet av skiva med treffene appen fant markert</string>

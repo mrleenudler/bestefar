@@ -140,6 +140,50 @@ Blokka er usynlig uten både `DevTools.ENABLED` og `testMode`, og den viser
 forrige serie, så `ocrRan` skiller «leste ingenting» fra «ble aldri kjørt». En
 diagnoseblokk fra feil bilde ville vært verre enn ingen.
 
+### OCR-presedensen og «Lagre leste poeng» er tilbake (#30)
+
+`bestefar_UI_spec.md` 108–118 **ble aldri endret**. Den har hele tiden sagt at
+OCR har presedens når den finnes, at de to visningene bytter plass ved uenighet
+(OCR øverst, «Identifiserte treff» nederst), og at valget da er Forkast / Lagre
+leste poeng. v0.38 fjernet presedensen og knappen, førte begrunnelsen inn her —
+«valget er brukerens, ikke en ukalibrert heuristikks» — og lot speccen stå.
+
+**Det gjør v0.38-endringen til et spec-brudd, ikke en spec-endring**, og den sto
+slik i en hel runde uten at noen så det. Begrunnelsen fra v0.38 blir stående
+ovenfor; den ble ikke motbevist, den ble overstyrt. **Eiers egen begrunnelse for
+å snu er ikke skrevet inn her, fordi den ikke er gitt** — den hentes fra ham og
+føres inn når den kommer. Å gjette den ville vært å legge ord i munnen på den
+eneste som kan avgjøre spørsmålet.
+
+Bekreftelsesskjermen er dermed bygget om:
+
+- **Listene er stablet, ikke side om side.** «Skjermens poeng» øverst i
+  skjermrekkefølge, «Identifiserte treff» nederst stigende. Rekkefølgen *er*
+  presedensen — den øverste er den som gjelder.
+- **Hver liste har sin egen sum.** Den felles summen v0.38 viste, ble regnet av
+  appens treff og sto under begge listene uten å si hvilken den hørte til.
+  Speccens «totalen regnes av det som vises, så liste og sum aldri spriker»
+  holder bare når hver sum har én liste å svare for.
+- **Tre valg, under hverandre:** [Forkast] / [Bruk treffene] / [Lagre leste
+  poeng], i eiers rekkefølge. Tre knapper på én rad er nøyaktig oppsettet som ga
+  «Appe» der strengen sa «Appens poeng» (#21), så de står i full bredde hver.
+  «Lagre leste poeng» vises **bare når det finnes leste poeng** — på en ren
+  tidsgrense-capture uten OCR er det ingenting å lagre.
+- **Den nedre lista viser kjernens egne tall**, ikke `record.shots`. Ved enighet
+  har OCR allerede overskrevet `shots`, og da ville begge listene vist det samme.
+- **Teksten er eiers:** «Appen klarte ikke å se poengene riktig. / Vil du lagre
+  serien likevel?» Skrivefeilen «rikitg» i notatet var en slurvefeil, og er
+  rettet etter hans beskjed — ikke i stillhet.
+
+**«Lagre leste poeng» setter `corrected`.** Flagget har ligget ubrukt siden
+blyanten forsvant, og dette er nøyaktig det det betyr: poengene kom fra
+apparatets skjerm, fordi analysen leste feil. Serieloggen viser «· korrigert»
+igjen. Dialogen `failChannelConsent`, som bare utløses av det flagget, har
+dermed også fått sin første kaller — og er straks gjort stille igjen på denne
+veien: bekreftelsesskjermen har allerede stilt spørsmålet med avkrysningsboksen
+sin, og samme spørsmål to ganger på rad med to ulike ordlyder er verre enn
+ingen.
+
 ### Ikke med i denne runden
 
 - **#25s andre halvdel: selve årsaken.** Den krever at måledelen over kjøres på
@@ -147,7 +191,13 @@ diagnoseblokk fra feil bilde ville vært verre enn ingen.
 - **#27-rekkefølgen.** Fjernes `gate_require_hits` før `SUM 0`-kontrollen finnes
   i klienten, blir en mislykket analyse til «0 poeng» i stedet for en
   feilmelding. Avveiningen ligger hos eier.
-- **#30, OCR-presedensen og «Lagre leste poeng».** Sperret på to svar fra eier.
+- **Eiers begrunnelse for å snu om OCR-presedensen (#30).** Feltet står åpent i
+  seksjonen over til han sier noe.
+- **Taggen skiller ikke [Forkast] fra [Lagre leste poeng].** Begge sender
+  `ocr_mismatch`, som er sant for begge — donasjonen *viser* en uenighet — men
+  hva brukeren valgte går tapt. Donasjonen bærer både kjernens og OCRs lister
+  uansett, så analysen står ikke uten data. En egen verdi ville krevd serveren
+  først (§2 i `KONTRAKT.md`), og den er ikke bestilt.
 - **#28, zoom på bekreftelsesskjermen.** Eier kaller den langsiktig.
 
 ## v0.38 — tidsgrensen lyver ikke lenger, og scan-skjermen er rolig
