@@ -145,10 +145,33 @@ nøkkelrekkefølgen, og 2 KB-grensen måles på råteksten.
 - **`rejected` med `status_code = 0` er klientens avvisning, ikke kjernens.**
   Kjernen svarte OK; klienten forkastet serien fordi `detected` inneholdt flere
   treff enn en serie kan ha skudd (10) og OCR ikke ga noen fasit å korrigere mot.
-  `status_code != 0` er som før kjernens egen avvisning, og da er `detected` tom.
   Skal du finne over-deteksjonsbilder å kalibrere mot, er det disse to du vil ha:
   `rejected` med `status_code = 0`, og `ocr_mismatch` med
   `len(detected) > len(ocr)`.
+- **`status_code` sier hva kjernen GJORDE, og en tom `detected` betyr ikke
+  lenger det samme som før.** Fram til 2027-01-02 sto det her at
+  `status_code != 0` er kjernens egen avvisning og at `detected` da er tom. Den
+  setningen er nå feil i begge halvdeler. Tre utfall, ikke to:
+  - **`0` (`BF_OK`) — analysen kjørte og svarte.** `detected` er treffene den
+    fant, og **den kan være tom**: «tom skive» er et gyldig svar med 0 treff
+    (issue #27), ikke en avvisning. Kjernen godtar det når ringene er funnet.
+  - **`1`–`4` (`BF_REJECTED_*`) — analysen vurderte bildet og forkastet det.**
+    `detected` er tom.
+  - **`100`+ (`BF_ERROR_*`) — analysen rakk ikke å vurdere bildet.** `detected`
+    er tom. Hit hører `102` (`BF_ERROR_TIMEOUT`): en tidsgrense er ikke en
+    avvisning. **Avtalt 2027-01-02, ennå ikke bygget** (issue #35) — koden kan
+    altså ikke forekomme i materiale som finnes i dag.
+
+  **Grupper på `>= 100` for «ikke vurdert».** Skillet ligger i tallområdet og
+  ikke i navnet, fordi det er tallet som når probeloggen, galleribildets
+  filnavn og `status_code` på ledningen. Den som leser materialet trenger ikke
+  kjenne navnene, og nye koder i blokken grupperer seg selv.
+
+  **Dette er kontrakten, ikke en observasjon.** `BF_OK` med tom `hits[]` er et
+  dokumentert utfall, men **det er ennå ikke sett på noe bilde**: av de tre
+  0-treffsbildene i fasiten gir to `REJECTED_NO_RINGS`, og det tredje tolv treff
+  som ikke finnes (ÅP-K9). Bygger du mot denne kontrakten, bygg mot den — men
+  regn ikke med å finne eksempler i dagens donasjoner.
 - **`detected` er alltid poengene CV-kjernen ga**, også når OCR har overskrevet
   visningen — ellers ville en `ocr_match`-donasjon ikke si noe om hva kjernen så.
 - **`confidence = -1.0`** betyr *ukjent*, ikke lav konfidens.

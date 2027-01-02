@@ -53,7 +53,7 @@ og skriv datoen.
 | Konfidensmålet (interim-heuristikk, ikke OCR-basert) | bygget | `core/src/analyze.cpp` | ÅP-K3 |
 | `bf_version()` og C-FFI-et | på telefon · v0.25-broa | `core/src/ffi.cpp`, `include/bestefar/bestefar_ffi.h` | — |
 | Tom skive skal gi 0 treff, ikke avvisning | bestilt · årsak funnet i kjernen, venter på eier | `core/src/analyze.cpp:75-79`, `config.h:138` | #27 |
-| → klientens halvdel: OCR kjøres uansett antall treff, «SUM 0» bekrefter tom skive | bygget v0.39 · inert til kjernens halvdel er ute | `OcrVerifier.kt` (`verify`, `readScoreList`, `evaluate`) | #27 |
+| → klientens halvdel: OCR kjøres uansett antall treff, «SUM 0» bekrefter tom skive | bygget v0.39 · **uprøvd: intet bilde vi har når grenen** (ÅP-K9) | `OcrVerifier.kt` (`verify`, `readScoreList`, `evaluate`) | #27 |
 | Reproduserbarhet på marginale bilder (±1 LSB) | bestilt · **ustabiliteten er påvist, ikke forklart** | `_probe_field_flags.py`, Python-referansen | **ÅP-K8** |
 | Stadielokalisering: hvilket stadium slår om først | bestilt · venter på eiers klarsignal for stderr-instrumentering | `core/src/analyze.cpp` og nedover | ÅP-K8 |
 | Stabilitetsmål kjernen kan rapportere (forslag S1) | planlagt | — | ÅP-K8 |

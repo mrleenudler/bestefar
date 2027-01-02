@@ -248,8 +248,27 @@ Kjernens betingelse er verdt å merke seg, for klienten hviler på den: de godta
 0 treff **når ringene er funnet**, ikke alltid. Uten ringer er det fortsatt en
 avvisning, og denne grenen nås aldri.
 
-Dette er inert til kjernens halvdel er ute — uten den kommer `BF_OK` med 0 treff
-aldri over broen.
+**Kjernens halvdel kom samme kveld — og da viste det seg at porten aldri var den
+bindende begrensningen.** Kjerne kjørte de tre bildene i fasiten som faktisk har
+0 treff og SUM 0, altså nøyaktig #27-tilfellene:
+
+| Bilde | Fasit | Kjernen svarer |
+|---|---|---|
+| `bestefar_20261229_133843` | 0 treff | **OK, 12 treff, sum 59**, konfidens 0,672 |
+| `bestefar_20261229_133904` | 0 treff | `REJECTED_NO_RINGS` |
+| `bestefar_20261229_133938` | 0 treff | `REJECTED_NO_RINGS` |
+
+**Ingen av dem gir `BF_OK` med 0 treff.** To avvises før porten nås, og det
+tredje finner tolv treff som ikke finnes. Koblingen er bygget og riktig, men
+ingen bilde vi har når gjennom den. Den er altså ikke *inert* i påvente av noe —
+den er uprøvd, og den kan ikke prøves på dagens materiale. Det er ført som
+**ÅP-K9** (kjernens punkt).
+
+Og da er denne rundens bieffekt viktigere enn bestillingen: **`CountMismatch` med
+retning er det eneste vernet vi har mot ÅP-K9 hos brukeren.** Kjernen kan ikke
+vite at de tolv treffene er oppdiktet; OCR-en som leser `SUM 0` kan. Konfidensen
+var 0,672, så ÅP-K3s interim-heuristikk fanger det ikke — den er ikke et filter å
+bygge på.
 
 ### Ikke med i denne runden
 
