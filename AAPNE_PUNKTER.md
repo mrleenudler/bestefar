@@ -626,6 +626,49 @@ Det som uansett gjelder fra nå: **en rød deploy skal leses i loggen, ikke bare
 ses.** «Deploy feilet» og «deploy feilet etter at migrasjonen gikk gjennom» er
 to helt ulike tilstander, og bare den andre krever handling med én gang.
 
+**Utvidet 2027-01-02: punktet handler ikke om maskinrullingen, det handler om at
+produksjonstilstanden er usynlig.** Tre daterte observasjoner på to døgn, alle
+samme hull — vi kan skrive til produksjon og rulle ut til den, men ikke lese den:
+
+1. **2026-12-31 — delvis maskinrulling usynlig.** Beskrevet over. `GET /health`
+   svarte `200` med `database: ok` gjennom hele vinduet der hver
+   `POST /v1/failed-analyses` ville gitt 500. Oppdaget bare ved å lese
+   deploy-loggen linje for linje.
+2. **2027-01-02 — per-maskin-verifisering forsøkt, og den lot seg ikke gjøre.**
+   Etter utrullingen av `user_confirmed` (#19) forsøkte jeg å bekrefte verdien
+   på hver maskin for seg, lesende, med `fly-force-instance-id` mot
+   `/openapi.json`. Begge kallene svarte med verdien — men svarene bærer ingen
+   `fly-machine-id`, bare ulike `fly-request-id`, **så det lar seg ikke avgjøre
+   hvilken maskin som svarte.** Det kan ha vært samme maskin to ganger.
+   Per-maskin-beviset måtte fortsatt komme fra deploy-loggens `[1/2]`/`[2/2]`.
+3. **2027-01-02 — ingen lesevei til det vi nettopp rullet ut.** At
+   `user_confirmed` faktisk *lagres*, og ikke bare besvares med 201, lot seg
+   ikke bekrefte. `grep '@router\.'` i `app/routers/failed_analyses.py` gir én
+   linje, `@router.post` på 172. Svarmodellen `DonasjonMottatt` har ett felt,
+   `id` — ingen `object_key`, ingen `tag`. Eneste vei er produksjonens
+   `DATABASE_URL`, som bare eier har. En 201 er her nøyaktig den «stille
+   suksessen» rot-`CLAUDE.md` §7.3 advarer mot: feil feltnavn i multipart ga
+   201 med tomme poenglister en gang, og ingen så det.
+
+**Følgen for de to alternativene over:** «gjør tilstanden synlig» er ikke lenger
+bare et billigere alternativ til tofase-slipp. Det er den eneste av de to som
+også treffer observasjon 2 og 3, og de har ingenting med destruktive
+skjemaendringer å gjøre.
+
+**Et vilkår som må med, ellers gjenåpner rettelsen noe som var lukket med
+vilje:** mottaket er skrive-bare fordi raden ikke skal kunne knyttes til en
+person (B-52, `series_id` og `user_id` fjernet i `b8d24a0f5c17`). Fraværet av en
+leserute er altså **ikke** en forglemmelse. En leseflate her må derfor være
+aggregert og ikke-identifiserende — et antall per `tag`, ikke en rad. Blir den
+per rad, er terskelen B-52 ble laget for å sette, borte igjen.
+
+TODO(eier): om dette skal bygges, og i hvilken rekkefølge. Kandidatene som er
+meldt, ingen av dem besluttet: `/health` rapporterer `FLY_MACHINE_ID`, alembic-
+revisjonen maskinen faktisk ser, og en kodeidentifikator (treffer 1 og 2); og
+`object_key` i 201-svaret, siden nøkkelen inneholder tag-verdien og klientens
+egen kvittering da ville bevist den lagrede verdien (treffer 3, men eksponerer
+lagringsoppsettet for klienten — lagt fram med den motforestillingen).
+
 ---
 
 ## E. Uavklart teknisk retning
