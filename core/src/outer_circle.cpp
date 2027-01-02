@@ -13,6 +13,13 @@ static bool outer_debug() {
     return on;
 }
 
+// Punkt-/histogramdumpen er egen bryter: den skriver filer til CWD ved HVERT
+// kall, og en stoeyserie paa N kjoeringer per bilde drukner i dem.
+static bool outer_dump() {
+    static const bool on = std::getenv("BF_DUMP_POINTS") != nullptr;
+    return on;
+}
+
 namespace bestefar {
 namespace {
 
@@ -274,7 +281,7 @@ std::optional<OuterCircle> detect_outer_circle(const cv::Mat& img_bgr, const Con
                                                           cfg.outer_circle_filter_angle_deg);
     auto points1 = extract_edge_points(mag_pass1, g.ux, g.uy, cfg);
     if (!points1) return std::nullopt;
-    if (outer_debug()) {
+    if (outer_dump()) {
         if (FILE* f = std::fopen("_cpp_points1.txt", "w")) {
             for (size_t i = 0; i < points1->size(); ++i)
                 std::fprintf(f, "%.6f %.6f %.6f %.6f %.6f\n", points1->x[i], points1->y[i],
@@ -287,11 +294,13 @@ std::optional<OuterCircle> detect_outer_circle(const cv::Mat& img_bgr, const Con
     auto hist1_s = radius_histogram(*points1, c0, cfg);
     auto accepted = select_accepted_peaks(*points1, c0, hist1_s, cfg);
     if (outer_debug()) {
-        std::fprintf(stderr, "OUTER: n1=%zu c0=(%.1f,%.1f) aksepterte=%zu:",
+        std::fprintf(stderr, "OUTER: n1=%zu c0=(%.3f,%.3f) aksepterte=%zu:",
                      points1->size(), c0.x, c0.y, accepted.size());
         for (const auto& b : accepted)
-            std::fprintf(stderr, " [r=%.0f lo=%.0f hi=%.0f]", b.r_peak, b.r_lo, b.r_hi);
+            std::fprintf(stderr, " [r=%.1f lo=%.1f hi=%.1f]", b.r_peak, b.r_lo, b.r_hi);
         std::fprintf(stderr, "\n");
+    }
+    if (outer_dump()) {
         if (FILE* f = std::fopen("_cpp_hist1.txt", "w")) {
             for (double v : hist1_s) std::fprintf(f, "%.6f\n", v);
             std::fclose(f);
@@ -339,6 +348,9 @@ std::optional<OuterCircle> detect_outer_circle(const cv::Mat& img_bgr, const Con
     for (int i = 1; i < static_cast<int>(hist2_s.size()); ++i)
         if (hist2_s[i] > hist2_s[am]) am = i;
     const double r_final = (am + 0.5) * cfg.outer_circle_r_bin_px;
+    if (outer_debug())
+        std::fprintf(stderr, "OUTER2: n2=%zu c1=(%.3f,%.3f) r_final=%.3f skala=%.5f\n",
+                     points2.size(), c1.x, c1.y, r_final, scale);
 
     return OuterCircle{c1.x / scale, c1.y / scale, r_final / scale};
 }

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <numeric>
 
 #include "hits.h"
@@ -12,6 +14,15 @@
 #include "scoring.h"
 #include "screen.h"
 
+// Stadielogg for reproduserbarhetsmaalingen (AAP-K8, issue #32): BF_DEBUG_STAGES=1.
+// Ren stderr-logging bak et flagg - ingen oppfoerselsendring i analysestien.
+// Formaalet er aa se HVILKET stadium som foerst gir et DISKRET sprang naar
+// bildet forstyrres med +-1 LSB, til forskjell fra kontinuerlig drift.
+static bool stages_debug() {
+    static const bool on = std::getenv("BF_DEBUG_STAGES") != nullptr;
+    return on;
+}
+
 namespace bestefar {
 namespace {
 
@@ -20,23 +31,35 @@ namespace {
 AnalyzeResult analyze_core(const cv::Mat& img_bgr, const Config& cfg) {
     AnalyzeResult out;
 
+    if (stages_debug())
+        std::fprintf(stderr, "STAGE ramme: %dx%d\n", img_bgr.cols, img_bgr.rows);
+
     auto oc = detect_outer_circle(img_bgr, cfg);
     if (!oc) {
+        if (stages_debug()) std::fprintf(stderr, "STAGE outer: FEIL -> NO_RINGS\n");
         out.status = Status::RejectedNoRings;
         out.message = "Ingen edge points funnet";
         return out;
     }
+    if (stages_debug())
+        std::fprintf(stderr, "STAGE outer: c=(%.3f,%.3f) r=%.3f\n", oc->cx, oc->cy, oc->r);
 
     cv::Mat gray = preprocess::to_gray(img_bgr);
 
     auto calib_opt = calibrate_and_refine(gray, {oc->cx, oc->cy}, oc->r, cfg);
     if (!calib_opt) {
+        if (stages_debug()) std::fprintf(stderr, "STAGE calib1: FEIL -> NO_RINGS\n");
         out.status = Status::RejectedNoRings;
         out.message = "Bilde forkastet: fant ingen poengringer";
         return out;
     }
     Calibration calib = *calib_opt;
     auto [ok, reason] = validate_calibration(calib, cfg);
+    if (stages_debug())
+        std::fprintf(stderr, "STAGE calib1: delta=%.4f R10=%.4f n=%zu senter=(%.3f,%.3f) port=%s%s%s\n",
+                     calib.delta_px, calib.R10_px, calib.harmonics.size(),
+                     calib.center.x, calib.center.y, ok ? "OK" : "AVVIST",
+                     ok ? "" : " grunn=", ok ? "" : reason.c_str());
     if (!ok) {
         out.status = Status::RejectedInvalidTarget;
         out.message = "Bilde forkastet: ingen gyldig poengskive (" + reason + ")";
@@ -60,13 +83,23 @@ AnalyzeResult analyze_core(const cv::Mat& img_bgr, const Config& cfg) {
                 gray = gray_rect;
                 H = *Hopt;
             }
+            if (stages_debug())
+                std::fprintf(stderr, "STAGE rekal: %s delta=%.4f R10=%.4f n=%zu senter=(%.3f,%.3f)\n",
+                             ok2 ? "BRUKT" : "FORKASTET (beholder calib1)",
+                             calib.delta_px, calib.R10_px, calib.harmonics.size(),
+                             calib.center.x, calib.center.y);
             // ellers: original kalibrering uten retting (som Python)
+        } else if (stages_debug()) {
+            std::fprintf(stderr, "STAGE rekal: INGEN H (fit_rectification feilet)\n");
         }
     }
 
     // Treffdeteksjon i analyse-rammen
     bool noise_rejected = false;
     auto hit_list = detect_hits(gray, calib, cfg, &noise_rejected);
+    if (stages_debug())
+        std::fprintf(stderr, "STAGE treff: n=%zu stoeyavvist=%d\n",
+                     hit_list.size(), noise_rejected ? 1 : 0);
     if (noise_rejected) {
         out.status = Status::RejectedInvalidTarget;
         out.message = "Bilde forkastet: treffdeteksjonen fant stoy, ikke markoerer";
@@ -120,6 +153,11 @@ AnalyzeResult analyze_core(const cv::Mat& img_bgr, const Config& cfg) {
     out.confidence.overall = 0.5 * ring_c + 0.5 * std::clamp(out.confidence.mean_hit_score,
                                                              0.0, 1.0);
 
+    if (stages_debug())
+        std::fprintf(stderr, "STAGE slutt: OK n=%zu sum_int=%d sum_dec=%.1f konf=%.4f\n",
+                     out.hits.size(), out.sum_integer, out.sum_decimal,
+                     out.confidence.overall);
+
     out.status = Status::Ok;
     return out;
 }
@@ -139,6 +177,9 @@ AnalyzeResult analyze_target(const cv::Mat& img_bgr, const Config& cfg,
     try {
         if (cfg.screen_rectify_enable) {
             auto screen = rectify_to_screen(img_bgr, cfg);
+            if (stages_debug())
+                std::fprintf(stderr, "STAGE skjerm: %s\n",
+                             screen ? "funnet" : "IKKE funnet (helbilde-analyse)");
             if (screen) {
                 AnalyzeResult r = analyze_core(screen->warped, cfg);
                 if (r.status == Status::Ok) {

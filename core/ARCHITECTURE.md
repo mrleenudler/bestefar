@@ -287,6 +287,31 @@ ustabilt-men-stort-sett-riktig er ulike saker og må ikke slås sammen), gate p�
 regresjon mot en lagret baseline framfor på absolutt nivå, fast seed per
 (bilde, kjøring), og ikke i CI.
 
+### Stadielogg for reproduserbarhetsmålingen (2027-01-02, issue #32)
+
+Instrumentering lagt inn for å svare på *hvilket* stadium som slår om under
+±1 LSB. **Ren stderr-logging bak flagg — ingen oppførselsendring i
+analysestien.** Verifisert etter endringen: `verify_cset_cpp.py` 10/10 med
+ferskt bygg (2027-01-02).
+
+| Flagg | Gir |
+|---|---|
+| `BF_DEBUG_STAGES` | **ny.** Stadiestigen i `analyze.cpp`: skjerm funnet/ikke, rammestørrelse, ytre sirkel, `calib1` med portutfall og avvisningsgrunn, rekalibrering brukt/forkastet, treffantall, sluttresultat |
+| `BF_DEBUG_OUTER` | `EXTRACT` (populasjon, persentilterskel, punkter) og `OUTER`/**`OUTER2`** (c0, aksepterte bånd, c1, r_final) |
+| `BF_DEBUG_RINGS` | per iterasjon, pluss **`RINGS ferdig`** med sluttverdiene |
+| `BF_DEBUG_HITS` | **`HITS kandidater`** — logges nå alltid, ikke bare når støyporten slår til — dedup, overlapp, sentrum |
+| `BF_DUMP_POINTS` | **ny, skilt ut fra `BF_DEBUG_OUTER`.** `_cpp_points1.txt` og `_cpp_hist1.txt` til CWD. De ble før skrevet ved *hvert* kall, og gjorde en støyserie på N kjøringer per bilde uhåndterlig |
+
+`_probe_lsb_stages.py` kjører R varianter per bilde og rapporterer to ting som
+må holdes fra hverandre:
+
+* **hvilke felt som endrer seg**, med skille mellom strukturelle omslag
+  (antall aksepterte ringbånd, antall harmoniske, portutfall, treffantall) og
+  ren kvantiseringsdrift i populasjonstellinger og bildestørrelse — de siste
+  endrer seg *alltid* under støy og drukner signalet hvis de telles som omslag
+* **hvilket felt som deler kjøringene likt som svaret.** Et felt kan svinge
+  voldsomt uten å være årsaken, og det er dette skillet målingen finnes for
+
 ## Robusthetsrunden 2026-11-11 (kjerne 1.1.0)
 
 Ingen nye bilder fantes; alt under er målt mot `Testsett/` og syntetiske

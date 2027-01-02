@@ -102,6 +102,9 @@ std::vector<Hit> detect_hits(const cv::Mat& gray, const Calibration& calib, cons
     // Enhetlig stemme-detektor over HELE skiva
     const double inner_r = cfg.hit_unified_inner_frac * delta;
     auto circ = detect_circles(gray, calib.center, search_r, marker_r, dot_r, cfg, inner_r);
+    if (hits_debug())
+        std::fprintf(stderr, "HITS kandidater: %zu (tak %d)\n",
+                     circ.size(), cfg.hit_max_candidates);
 
     // Stoy-vern: kandidat-ANTALLET skiller stoy fra markoerer (se config.h).
     // Tidlig retur ogsaa av ytelseshensyn: 200 raffinering er bortkastet.

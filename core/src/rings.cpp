@@ -506,6 +506,10 @@ std::optional<Calibration> calibrate_and_refine(const cv::Mat& gray_in, cv::Poin
             calib.R10_px += off * calib.delta_px;
         }
     }
+    if (rings_debug())
+        std::fprintf(stderr, "RINGS ferdig: delta=%.4f R10=%.4f n=%zu senter=(%.3f,%.3f)\n",
+                     calib.delta_px, calib.R10_px, calib.harmonics.size(),
+                     calib.center.x, calib.center.y);
     return calib;
 }
 
