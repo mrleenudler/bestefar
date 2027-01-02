@@ -159,14 +159,14 @@ object OcrVerifier {
      */
     fun verify(bitmap: Bitmap, rotationDegrees: Int, detected: List<Double>,
                onDone: (Result) -> Unit) {
-        if (detected.isEmpty()) {
-            // Merk: uten treff kjoeres OCR ikke i det hele tatt. Det er ogsaa
-            // grensesnittet mot kjernens tomme skive (issue #27) - skal SUM 0
-            // kunne bekrefte en bomserie, maa denne grenen aapnes.
-            last = Diag().apply { stop = "kjernen fant ingen treff - OCR ble ikke kjoert" }
-                .freeze()
-            onDone(Result.Inconclusive); return
-        }
+        // OCR KJOERES UANSETT ANTALL TREFF, ogsaa paa null (eiers beslutning
+        // 2027-01-02, issue #27). Fram til da returnerte denne metoden
+        // `Inconclusive` med én gang naar `detected` var tom, og det var halve
+        // den gjensidige sperren: kjernen kunne ikke godta 0 treff fordi
+        // klienten ikke hadde noen bekreftelse aa gi, og klienten kunne ikke gi
+        // en bekreftelse fordi den aldri ble spurt. Begge halvdelene aapnes i
+        // samme runde. Kjernen godtar 0 treff NAAR RINGENE ER FUNNET - er de
+        // ikke det, er det fortsatt en avvisning, og vi kommer aldri hit.
         recognizer.process(InputImage.fromBitmap(bitmap, rotationDegrees))
             .addOnSuccessListener { text -> onDone(evaluate(text, detected)) }
             .addOnFailureListener { e ->
@@ -208,6 +208,21 @@ object OcrVerifier {
                 return Result.Inconclusive
             }
         }
+        // TOM SKIVE, bekreftet av apparatet selv (#27). Den avgjoeres HER og
+        // ikke i [compare], fordi det bare er her `reading.sum` finnes: en tom
+        // poengliste betyr «SUM 0 og ingen rader», ikke «fant ingenting».
+        // Skilles de to ikke, ville enhver framtidig tom avlesning blitt til en
+        // bekreftet bomserie.
+        if (reading.scores.isEmpty()) {
+            last = d.freeze()
+            // Er kjernen enig i at skiva er tom, er bomserien bekreftet. Fant
+            // den treff likevel, er det et antallsavvik med retning - noeyaktig
+            // over-deteksjonen T1a ble bygget for aa fange, og den verste
+            // varianten: 6 treff og 52 poeng paa en skive apparatet selv viste
+            // som tom (feltrapporten 2026-12-29).
+            return if (detected.isEmpty()) Result.Match(emptyList(), 0.0)
+                   else Result.CountMismatch(emptyList(), detected.size)
+        }
         last = d.freeze()
         return compare(detected, reading.scores)
     }
@@ -217,6 +232,10 @@ object OcrVerifier {
      *
      * Returnerer null når strukturen ikke finnes — da er det ingen poengliste i
      * bildet, uansett hvor mange tall det måtte inneholde.
+     *
+     * **Ett unntak: en tom liste er også et svar.** Viser apparatet «SUM 0» og
+     * ikke én nummerert rad, er skiva tom, og det er en avlesning — ikke et
+     * fravær av en. Se grenen på `run.isEmpty()` (issue #27).
      */
     private fun readScoreList(text: Text, d: Diag): Reading? {
         val els = ArrayList<El>()
@@ -266,8 +285,23 @@ object OcrVerifier {
         }
         d.chain = run.map { it.first }
         if (run.isEmpty()) {
+            // TOM SKIVE (issue #27). «SUM 0» uten én eneste nummerert rad er
+            // ikke en mislykket avlesning - det er apparatets eget svar paa at
+            // det ikke ligger skudd i skiva, og den ENESTE avlesningen som kan
+            // bekrefte en bomserie.
+            //
+            // Kravet er at det ikke ble funnet noen nummerert rad i det hele
+            // tatt. Fant vi nummererte par uten kjede fra 1, er det en
+            // feillesning, og en feillesning skal ikke kunne bli til «tom
+            // skive» bare fordi SUM-feltet tilfeldigvis leste 0.
+            val sumHere = readSum(rows)
+            if (numbered.isEmpty() && sumHere == 0) {
+                d.sum = 0
+                return Reading(emptyList(), 0)
+            }
             d.stop = if (numbered.isEmpty())
-                "ingen rader med loepenummer + poeng"
+                "ingen rader med loepenummer + poeng" +
+                    (if (sumHere == null) ", og ingen SUM-verdi" else " (SUM=$sumHere)")
             else "fant nummererte par, men ingen kjede som begynner paa 1"
             return null
         }
@@ -332,7 +366,10 @@ object OcrVerifier {
     private fun num(s: String) = s.replace(',', '.').toDouble()
 
     private fun compare(detected: List<Double>, ocr: List<Double>): Result {
-        // Fant vi ingen tall, har vi ingen fasit i det hele tatt.
+        // VAKT, ikke en gren med et formaal: den tomme avlesningen avgjoeres i
+        // [evaluate], som er det eneste stedet `SUM` finnes og dermed det eneste
+        // stedet «skiva er tom» kan skilles fra «fant ingenting». Kommer en ny
+        // kaller hit med en tom liste, har den ikke gjort det skillet.
         if (ocr.isEmpty()) return Result.Inconclusive
         // Ulikt antall er ikke "kunne ikke sammenlignes": det ER et avvik, og
         // retningen forteller hvilken av de to feilene det er. Antallet er fra

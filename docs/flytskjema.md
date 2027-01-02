@@ -228,6 +228,7 @@ flowchart TD
         SI -->|"nei"| OCR
         SIQ --> OCR["OcrVerifier · ML Kit<br/>leser apparatets poengliste"]
         OCR -->|"Match ≤ 0,2"| TID
+        OCR -->|"SUM 0, ingen nummererte rader<br/>OG kjernen fant 0 treff:<br/>tom skive bekreftet"| TID
         OCR -->|"Inconclusive<br/>fant ingen nummerert poengliste,<br/>eller SUM-kontrollen feilet"| MAX{"Flere enn 10<br/>detekterte treff?"}
         MAX -->|"nei"| TID
         MAX -->|"ja"| TMH["«Appen fant N treff.<br/>En serie er høyst 10 skudd»<br/>Forkast · Send til feilanalyse<br/>serien kan ikke lagres"]

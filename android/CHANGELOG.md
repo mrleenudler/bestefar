@@ -126,14 +126,17 @@ stoppene er:
 1. kjernen fant ingen treff — **OCR kjøres ikke i det hele tatt**
 2. ML Kit feilet
 3. ML Kit fant ingen tekst
-4. ingen rader med løpenummer + poeng
+4. ingen rader med løpenummer + poeng *(sier nå også om et `SUM`-felt ble
+   funnet, og hvilken verdi det hadde)*
 5. nummererte par funnet, men ingen kjede som begynner på 1
 6. kjeden er lengre enn `MAX_SHOTS`
 7. tallene står ikke i én loddrett kolonne — eller `SUM`-kontrollen slo til
 
-**Punkt 1 er verdt å merke seg for kjernens #27.** Uten treff kjøres OCR aldri,
-så `SUM 0` kan i dag ikke bekrefte en tom skive — den grenen må åpnes før
-`gate_require_hits` kan fjernes.
+**Punkt 1 er borte igjen senere i samme runde** — se #27-seksjonen under. Det var
+det funnet som gjorde sperren mellom klient og kjerne synlig: uten treff ble OCR
+aldri kjørt, så `SUM 0` kunne ikke bekrefte en tom skive, og kjernen kunne
+dermed ikke fjerne `gate_require_hits` og vente på klienten. Seks stopp står
+igjen.
 
 Blokka er usynlig uten både `DevTools.ENABLED` og `testMode`, og den viser
 **ikke** en avlesning fra et tidligere bilde: `OcrVerifier.last` overlever fra
@@ -212,14 +215,46 @@ endringen, ikke antatt.
 for serien. Det er ikke en knapp og lover ingenting; sendingen skjer i linjen
 over.
 
+### Tom skive er et svar, ikke en feil (#27, klientens halvdel)
+
+`OcrVerifier.verify` returnerte `Inconclusive` med én gang når `detected` var
+tom. **Det var halve en gjensidig sperre:** kjernen kunne ikke godta 0 treff,
+fordi klienten ikke hadde noen bekreftelse å gi; klienten kunne ikke gi en
+bekreftelse, fordi den aldri ble spurt. Ingen av sidene kunne løses først, og
+det var grunnen til at rekkefølgespørsmålet ikke lot seg svare på. Eier løste
+det ved å bestille begge halvdelene i samme runde.
+
+Klientens halvdel, tre endringer i `OcrVerifier.kt`:
+
+- **OCR kjøres uansett antall treff**, også null. Den tidlige returen er borte.
+- **«SUM 0» uten én eneste nummerert rad er en avlesning.** `readScoreList`
+  returnerer da en tom poengliste med `sum = 0` i stedet for null. Kravet er at
+  det ikke ble funnet *noen* nummerert rad — fant vi nummererte par uten kjede
+  fra 1, er det en feillesning, og en feillesning skal ikke kunne bli til «tom
+  skive» fordi `SUM` tilfeldigvis leste 0.
+- **Den tomme avlesningen avgjøres i `evaluate`, ikke i `compare`.** Det er det
+  eneste stedet `SUM` finnes, og dermed det eneste stedet «skiva er tom» kan
+  skilles fra «fant ingenting». `compare` har fortsatt sin tomme-liste-gren,
+  men nå som en vakt mot en framtidig kaller som ikke har gjort det skillet.
+
+**Utfallet når kjernen også er enig, er en gyldig serie med 0 treff.** Er den
+ikke enig — apparatet viser tom skive, men analysen fant treff — er det en
+`CountMismatch` med retning, altså bekreftelsesskjermen. Det er nøyaktig den
+verste observasjonen fra banen 2026-12-29: 6 treff og 52 poeng på en skive
+apparatet selv viste som tom. Den ble aldri fanget før, fordi en tom
+OCR-avlesning var «uavklart».
+
+Kjernens betingelse er verdt å merke seg, for klienten hviler på den: de godtar
+0 treff **når ringene er funnet**, ikke alltid. Uten ringer er det fortsatt en
+avvisning, og denne grenen nås aldri.
+
+Dette er inert til kjernens halvdel er ute — uten den kommer `BF_OK` med 0 treff
+aldri over broen.
+
 ### Ikke med i denne runden
 
 - **#25s andre halvdel: selve årsaken.** Den krever at måledelen over kjøres på
   enhet. Issuet står åpent.
-- **#27-rekkefølgen.** Fjernes `gate_require_hits` før `SUM 0`-kontrollen finnes
-  i klienten, blir en mislykket analyse til «0 poeng» i stedet for en
-  feilmelding. Eier har siden avgjort den: begge halvdelene bygges i samme
-  runde, og den står ikke i denne.
 - **Taggen skiller ikke [Forkast] fra [Lagre leste poeng].** Begge sender
   `ocr_mismatch`, som er sant for begge — donasjonen *viser* en uenighet — men
   hva brukeren valgte går tapt. Donasjonen bærer både kjernens og OCRs lister
