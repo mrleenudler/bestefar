@@ -123,14 +123,18 @@ noe. Teksten sendes **uendret** fra fila — en reserialisering ville endret
 nøkkelrekkefølgen, og 2 KB-grensen måles på råteksten.
 
 - **`tag` ∈ {`ocr_match`, `ocr_mismatch`, `rejected`, `user_confirmed`}.**
-- **`user_confirmed` (v0.38) skrives i fila, men sendes ikke ennå.** Brukeren så
-  bildet på bekreftelsesskjermen og godtok treffene (T1a). **Serverens enum
-  kjenner den ikke før issue #19 er levert**, og en ukjent verdi gir 422 som ikke
-  er `retryable` — altså kastet donasjon. Klienten holder derfor disse
-  køelementene tilbake (`Sync.WIRE_TAGS`) i stedet for å sende dem for tidlig.
-  De blir liggende i køen, telles i «venter på å bli sendt», og går ut den dagen
-  flagget utvides. Server først, klient etterpå — samme rekkefølge og samme grunn
-  som for `capture_trigger`.
+- **`user_confirmed` (v0.38) betyr at brukeren så bildet på
+  bekreftelsesskjermen og godtok treffene (T1a).** Den sendes fra v0.39
+  (2027-01-02), etter at **begge** Fly-maskinene var rullet — `[1/2]` og `[2/2]`
+  lest i deploy-loggen, ikke utledet av en `200` fra `/health`: proxyen velger én
+  maskin, så et grønt svar kan komme fra den som allerede er oppdatert.
+
+  Fram til da ble køelementene holdt tilbake av `Sync.WIRE_TAGS` i stedet for å
+  sendes for tidlig, fordi en ukjent enum-verdi gir 422 — som ikke er
+  `retryable`, altså kastet donasjon. **Den mekanismen står**, og er veien enhver
+  ny tagg skal inn: server først, klient etterpå, samme rekkefølge og samme grunn
+  som for `capture_trigger`. En tagg som ikke står i `WIRE_TAGS` blir liggende i
+  køen og telles i «venter på å bli sendt».
 - **`ocr_mismatch` dekker to ulike avvik, og lengdene skiller dem.** Fram til
   v0.26 hadde `detected` og `ocr` alltid like mange elementer, og taggen betydde
   bare at *verdiene* spriket. Fra v0.27 sendes også antalls-avvik, fordi de er

@@ -77,9 +77,10 @@ og skriv datoen.
 | JNI-broa, 20 verdier | bygget · v0.38 | `jni_bridge.cpp`, `BestefarCore.kt` | — |
 | Resultatkortet | på telefon · v0.30 | `ResultActivity.kt` | — |
 | Skivevisningen (retning rettet i v0.30) | på telefon · v0.30 | `ScanFrameView.kt` | #12 lukket |
-| OCR leser apparatets poengliste (ML Kit) | bygget · v0.38 | `OcrVerifier.kt` | ÅP-U1 |
-| «Kontroll av treffene nødvendig» (T1a) | bygget · v0.38 | `ResultActivity.kt` | — |
-| Taggen `user_confirmed` på bekreftet donasjon | bestilt · server committet (`9472aa1`), ikke utrullet | `Sync.kt` (`WIRE_TAGS`), `backend/app/models/base.py` | **#19** |
+| OCR leser apparatets poengliste (ML Kit) | bestilt · leste ingenting på enhet 2027-01-02 | `OcrVerifier.kt` | **#25**, ÅP-U1 |
+| «Kontroll av treffene nødvendig» (T1a) | på telefon 2027-01-02 · skjermen kom, med avvik | `ResultActivity.kt` | **#21**, **#23**, #28 |
+| Kvittering på sendt donasjon («Sendt» / «Lagt i kø») | bygget · v0.39 | `Sync.kt` (`pendingFate`), `MainActivity.kt` | **#24** |
+| Taggen `user_confirmed` på bekreftet donasjon | bygget · begge Fly-maskinene rullet (`[2/2]`, deploy 53273592318, 2027-01-02) | `Sync.kt` (`WIRE_TAGS`) | #19 lukket · **#26** |
 | Port-sammendrag (`gate_summary`) følger donasjonen | bygget klient · ute på server | `Sync.kt`, `failed_analyses.py` | **#20** |
 | Feilanalyse-køen (donasjon ved avvist analyse) | bygget | `Sync.kt` | ÅP-U15, ÅP-U16 |
 | Vellykkede scans skal sende koordinater, ikke bilde | bestilt | `Sync.kt` | **#10**, ÅP-B13 |

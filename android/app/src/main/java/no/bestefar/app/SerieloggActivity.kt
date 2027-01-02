@@ -263,7 +263,7 @@ class SerieloggActivity : AppCompatActivity() {
         content.addView(mainRow)
 
         content.addView(TextView(this).apply {
-            text = getString(R.string.result_points_prefix, s.sumDecimal, s.sumInteger)
+            text = getString(R.string.result_points_prefix, s.sumInteger, s.sumDecimal)
             textSize = 26f
         })
         val w = store.weapons().firstOrNull { it.id == s.weaponId }

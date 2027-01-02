@@ -34,6 +34,93 @@ nåtilstanden.
 
 ---
 
+## v0.39 — det appen viser skal være det apparatet viser
+
+Eiers telefontest av v0.38, 2027-01-02. Fem av punktene den runden meldte som
+«ikke verifisert» ble sett på enhet, og fire av dem virket ikke som tenkt.
+Issue #21–#26.
+
+### Poengsummen leses nå sammen med apparatet (#22)
+
+`Poeng: 54,6 (52)` ble `Poeng: 52 (54,6)`. **Heltallssummen står først fordi det
+er den apparatet viser** — de to tallene skal kunne sammenlignes uten at
+brukeren må lete etter hvilket som er hvilket. Desimalsummen står i parentes
+etter. Endringen er i `result_points_prefix` og treffer alle tre stedene summen
+vises: resultatkortet, bekreftelsesskjermen og serieloggen.
+
+### Treffmarkørene har fått en målestokk i stedet for en andel (#23)
+
+Ringen rundt hvert treff på bekreftelsesskjermen var `1,8 % av bildebredden`, et
+valgt tall som ga en markør på flere ringsteg — eier meldte «altfor store».
+
+Markøren regnes nå i **ringsteg**, og målestokken kommer fra treffene selv.
+Kjernen gir hvert treff både i piksler og i polarkoordinater (`r_rel`, `theta`),
+og to treff gir da forholdet direkte:
+
+    hit_i - hit_j = ringStepPx * (rRel_i*cos t_i - rRel_j*cos t_j, …)
+
+Derfor trengs verken bildets oppløsning eller `RING_STEP_CM` for å finne
+målestokken. Radien settes til `MARK_RING_STEPS = 0,13` ringsteg, som er et
+6,5 mm skuddhull delt på et ringsteg på 2,5 cm.
+
+**Det punktet arver ÅP-U2**, og det er verdt å merke seg: dette er første gang
+plassholderen `RING_STEP_CM` slår ut i noe brukeren *ser*. Er ringsteget feil,
+blir markøren feil i samme forhold. Færre enn to treff med brukbar geometri gir
+ingen målestokk, og da brukes 0,4 % av bildebredden — fortsatt et valgt tall,
+men i riktig størrelsesorden.
+
+Strekbredden er samtidig gjort fast (2,5 px og 1,2 px) i stedet for en andel av
+radien. En liten markør med proporsjonal strek blir en fylt flekk, og da skjuler
+den hullet den skal peke på.
+
+### Kvitteringen vises av skjermen som er framme (#24)
+
+«Send til feilanalyse» ga **ingen** bekreftelse på wifi. Det var punkt 4 i
+v0.38-bestillingen, og v0.38 var runden som skulle rette det — `Sync` fikk da en
+`Fate` per element nettopp for å slutte å gjette.
+
+Årsaken var ikke klassifiseringen, men hvor kvitteringen ble vist: skjermen går
+til hovedsiden i det bildet er lagt i kø (eiers bestilling 2026-12-31), mens
+svaret fra nettet kommer sekunder senere. Toasten ble bedt om av en skjerm som
+allerede var ferdig.
+
+Utfallet skrives nå til `Sync.pendingFate`, og **skjermen som faktisk er framme
+viser det** — `MainActivity.onResume`. Da kan kvitteringen ikke forsvinne sammen
+med skjermen som ba om den. `LENGTH_LONG`, fordi dette er det eneste svaret
+brukeren får på om bildet kom fram.
+
+### Overskriftene på poenglistene kan ikke lenger klippes (#21)
+
+Eier så «Appe» der strengen sier «Appens poeng». Strengen er riktig i
+`strings.xml`; de to kolonnene lå i en vannrett rad uten vekt, og da måles barna
+etter tur slik at det siste bare får det som er igjen. Kolonnene deler nå bredden
+med vekt, og en overskrift brytes heller enn å bli klippet.
+
+**Årsaken er ikke bekreftet på enhet.** Rettingen fjerner muligheten for
+klipping uansett hvilken av dem som gjaldt, men hvis «Appe» skyldtes noe annet,
+står det igjen.
+
+### `user_confirmed` sendes nå (#26, lukker #19)
+
+`Sync.WIRE_TAGS` er utvidet med `TAG_USER_CONFIRMED`. Køelementene som har stått
+og ventet går ut ved neste tømming.
+
+Flagget ble flippet på **ett** signal, og ikke på et svakere: `[1/2]` og `[2/2]`
+lest i deploy-loggen (`Deploy backend` 53273592318, 2027-01-02). En `200` fra
+`/health` duger ikke — Fly-proxyen velger én maskin, så et grønt svar kan komme
+fra den som allerede er oppdatert, mens halvparten av innsendingene ville fått
+422. Og 422 er ikke `retryable`, altså stille datatap av nøyaktig de donasjonene
+taggen finnes for.
+
+### Ikke med i denne runden
+
+- **#25, at OCR ikke leser poenglista i det hele tatt.** Det eneste punktet med
+  ukjent årsak. Det rører samme kode som kjernens #27 (tom skive skal gi `BF_OK`
+  med 0 treff), og rekkefølgen mellom dem ligger hos eier: fjernes
+  `gate_require_hits` før `SUM 0`-kontrollen finnes i klienten, blir en mislykket
+  analyse til «0 poeng» i stedet for en feilmelding.
+- **#28, zoom på bekreftelsesskjermen.** Eier kaller den langsiktig.
+
 ## v0.38 — tidsgrensen lyver ikke lenger, og scan-skjermen er rolig
 
 Etterarbeid på banerunden 2026-12-29: eiers bestilling 2026-12-31 (fem punkter),

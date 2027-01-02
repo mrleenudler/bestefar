@@ -86,6 +86,26 @@ class ResultActivity : AppCompatActivity() {
          * mindre enn 1200 px uansett.
          */
         private const val MAX_PHOTO_PX = 1200
+
+        /**
+         * Markoerens radius i RINGSTEG (issue #23). Et skuddhull paa 6,5 mm har
+         * radius 0,325 cm, og ett ringsteg er `Stats.RING_STEP_CM` = 2,5 cm:
+         * 0,325 / 2,5 = 0,13.
+         *
+         * **Arver AAP-U2.** `RING_STEP_CM` er plassholder, og dette er foerste
+         * gang den verdien slaar ut i noe brukeren SER. Er ringsteget feil, blir
+         * markoeren feil i samme forhold — men fortsatt i riktig
+         * stoerrelsesorden, og uansett langt naermere apparatet enn de 1,8 % av
+         * bildebredden som sto her foer.
+         */
+        private const val MARK_RING_STEPS = 0.13
+
+        /**
+         * Minste avstand i ringsteg mellom to treff paa én akse foer forholdet
+         * deres brukes som maalestokk. To treff rett over hverandre sier
+         * ingenting om x-skalaen, og en nevner nær null gir et vilt utslag.
+         */
+        private const val MIN_UNIT_SEPARATION = 0.2
     }
 
     private lateinit var store: Store
@@ -123,6 +143,13 @@ class ResultActivity : AppCompatActivity() {
     private var hitsPx: List<Pair<Double, Double>> = emptyList()
     private var imgW = 0
     private var imgH = 0
+    /**
+     * Treffenes polarkoordinater slik kjernen ga dem, i samme rekkefoelge som
+     * [hitsPx]. Brukes bare til aa regne ut hvor mange piksler ett ringsteg er
+     * paa fotoet (issue #23) — ikke til visning.
+     */
+    private var hitRRel: DoubleArray = DoubleArray(0)
+    private var hitTheta: DoubleArray = DoubleArray(0)
     /** Se [EXTRA_GATE_SUMMARY]. Kun til donasjonen. */
     private var gateSummary: String? = null
     /**
@@ -169,6 +196,10 @@ class ResultActivity : AppCompatActivity() {
             ?: decimals.map { it.toInt() }.toIntArray()
         val rrel = intent.getDoubleArrayExtra(EXTRA_RREL) ?: DoubleArray(decimals.size)
         val theta = intent.getDoubleArrayExtra(EXTRA_THETA) ?: DoubleArray(decimals.size)
+        // Tas vare på slik kjernen ga dem, i samme rekkefølge som [hitsPx].
+        // `record.shots` sorteres og kan byttes ut av OCR, så den kan ikke
+        // brukes som målestokk for tegningen (issue #23).
+        hitRRel = rrel; hitTheta = theta
         val shots = decimals.indices.map {
             Shot(decimals[it], integers[it], rrel[it], theta[it])
         }
@@ -420,26 +451,7 @@ class ResultActivity : AppCompatActivity() {
         Sync.queueAndSend(this, r.id, tag, BestefarCore.OK, confidence,
             detected = detectedScores.ifEmpty { r.shots.map { it.decimal } },
             ocr = ocrScores, imagePath = imagePath, timedOut = timedOut,
-            gateSummary = gateSummary) { fate -> toastFate(fate) }
-    }
-
-    /**
-     * Si hva som FAKTISK skjedde med bildet.
-     *
-     * «Lagt i kø. Sendes når du er på nett.» ble vist på wifi, rett etter at
-     * bildet var sendt (felttest 2026-12-29). Meldingen var skrevet før
-     * sendingen var forsøkt, og den kunne derfor bare gjette — den gjettet feil
-     * i det vanlige tilfellet.
-     *
-     * Toasten bruker app-konteksten med vilje: skjermen under er ofte i ferd
-     * med å lukkes når svaret kommer.
-     */
-    private fun toastFate(fate: Sync.Fate) {
-        Toast.makeText(applicationContext, when (fate) {
-            Sync.Fate.SENT -> R.string.upload_sent
-            Sync.Fate.QUEUED -> R.string.upload_queued
-            Sync.Fate.FAILED -> R.string.upload_failed
-        }, Toast.LENGTH_SHORT).show()
+            gateSummary = gateSummary) { fate -> Sync.pendingFate = fate }
     }
 
     /**
@@ -473,7 +485,7 @@ class ResultActivity : AppCompatActivity() {
                         Sync.TAG_REJECTED, status, confidence,
                         detected = emptyList(), ocr = null, imagePath = imagePath,
                         timedOut = timedOut, gateSummary = gateSummary) { fate ->
-                        toastFate(fate)
+                        Sync.pendingFate = fate
                     }
                     goHome()
                 }
@@ -559,7 +571,7 @@ class ResultActivity : AppCompatActivity() {
         val sumDec = shown.sum()
         val sumInt = shown.sumOf { floor(it).toInt().coerceIn(0, 10) }
         content.addView(TextView(this).apply {
-            text = getString(R.string.result_points_prefix, sumDec, sumInt)
+            text = getString(R.string.result_points_prefix, sumInt, sumDec)
             textSize = 28f
         })
         // Dato + tid med god luft mellom (musingsUI runde 7)
@@ -689,19 +701,25 @@ class ResultActivity : AppCompatActivity() {
 
         // Appens poeng, og skjermens ved siden av naar OCR leste noe. To lister
         // som staar sammen er det brukeren faktisk skal sammenligne.
+        // Kolonnene deler bredden med vekt, og overskriftene brytes heller enn
+        // aa bli klippet (issue #21: eier saa «Appe» der strengen sier «Appens
+        // poeng»). Uten vekt maales barna etter tur, og den siste faar bare det
+        // som er igjen — med to overskrifter paa 17sp er det ikke nok paa en
+        // smal skjerm eller med stor systemskrift.
         val lists = Ui.row(this)
+        val colParams = { LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
         lists.addView(pointsColumn(getString(R.string.confirm_app_points),
-            r.shots.map { it.decimal }.sorted(), 17f))
+            r.shots.map { it.decimal }.sorted(), 17f), colParams())
         ocrScores?.let {
-            lists.addView(android.widget.Space(this),
-                LinearLayout.LayoutParams(Ui.dp(this, 24), 1))
-            lists.addView(pointsColumn(getString(R.string.confirm_screen_points), it, 17f))
+            lists.addView(pointsColumn(getString(R.string.confirm_screen_points), it, 17f),
+                colParams())
         }
         content.addView(lists, Ui.matchWrap(12, this))
         content.addView(TextView(this).apply {
             val shown = r.shots.map { it.decimal }
-            text = getString(R.string.result_points_prefix, shown.sum(),
-                shown.sumOf { floor(it).toInt().coerceIn(0, 10) })
+            text = getString(R.string.result_points_prefix,
+                shown.sumOf { floor(it).toInt().coerceIn(0, 10) }, shown.sum())
             textSize = 22f
         })
 
@@ -835,19 +853,33 @@ class ResultActivity : AppCompatActivity() {
         val scaleX = bmp.width.toDouble() / imgW
         val scaleY = bmp.height.toDouble() / imgH
         val canvas = android.graphics.Canvas(bmp)
-        val radius = (bmp.width * 0.018f).coerceAtLeast(6f)
+        // Markoeren skal vaere like stor som paa apparatet (eiers bestilling
+        // 2027-01-02, issue #23), altsaa paa stoerrelse med et hull i papiret.
+        // 1,8 % av bildebredden var valgt og ikke maalt, og ga en ring som
+        // dekket flere ringsteg.
+        val stepPx = ringStepPx()
+        val radius = if (stepPx != null)
+            (stepPx * scaleX * MARK_RING_STEPS).toFloat().coerceAtLeast(2f)
+        else
+            // Faerre enn to treff med brukbar geometri: ingen maalestokk aa
+            // regne fra. 0,4 % er den gamle verdien delt paa fire, altsaa
+            // fortsatt et valgt tall - men i riktig stoerrelsesorden.
+            (bmp.width * 0.004f).coerceAtLeast(2f)
         // To streker: én moerk under og én lys over. Skiva er svart og skjermen
         // rundt er lys, saa én enkelt farge ville forsvunnet paa den ene av dem.
         val under = android.graphics.Paint().apply {
             isAntiAlias = true
             style = android.graphics.Paint.Style.STROKE
-            strokeWidth = radius * 0.5f
+            // Fast tykkelse, ikke en andel av radien: en liten markoer med
+            // proporsjonal strek blir en fylt flekk, og da er det ikke lenger
+            // mulig aa se hullet under den.
+            strokeWidth = 2.5f
             color = 0xCC000000.toInt()
         }
         val over = android.graphics.Paint().apply {
             isAntiAlias = true
             style = android.graphics.Paint.Style.STROKE
-            strokeWidth = radius * 0.25f
+            strokeWidth = 1.2f
             color = 0xFFFFEB3B.toInt()
         }
         hitsPx.forEach { (x, y) ->
@@ -856,6 +888,41 @@ class ResultActivity : AppCompatActivity() {
             canvas.drawCircle(cx, cy, radius, under)
             canvas.drawCircle(cx, cy, radius, over)
         }
+    }
+
+    /**
+     * Hvor mange piksler i ANALYSEBILDET ett ringsteg er, regnet ut av
+     * treffene selv — eller null når det ikke lar seg gjøre.
+     *
+     * **Hvorfor den finnes:** «like stor som på skjermen» er en fysisk
+     * størrelse på skiva, og fotoet har ingen kjent målestokk. Men hvert treff
+     * kommer fra kjernen både i piksler ([hitsPx]) og i ringsteg
+     * ([hitRRel]/[hitTheta]), og to treff gir da målestokken direkte:
+     *
+     *     hit_i - hit_j = ringStepPx * (rRel_i*cos t_i - rRel_j*cos t_j, …)
+     *
+     * Derfor trengs verken `RING_STEP_CM` eller bildets oppløsning her — bare
+     * forholdet mellom de to representasjonene kjernen allerede ga oss.
+     *
+     * Hver akse behandles for seg, og nevnere nær null forkastes: to treff på
+     * samme loddrette linje sier ingenting om x-skalaen. Medianen brukes fordi
+     * ett feilplassert treff ellers ville dratt snittet.
+     */
+    private fun ringStepPx(): Double? {
+        val n = minOf(hitsPx.size, hitRRel.size, hitTheta.size)
+        if (n < 2) return null
+        val est = ArrayList<Double>()
+        for (i in 0 until n) for (j in i + 1 until n) {
+            val dxU = hitRRel[i] * cos(hitTheta[i]) - hitRRel[j] * cos(hitTheta[j])
+            val dyU = hitRRel[i] * sin(hitTheta[i]) - hitRRel[j] * sin(hitTheta[j])
+            val dxP = hitsPx[i].first - hitsPx[j].first
+            val dyP = hitsPx[i].second - hitsPx[j].second
+            if (abs(dxU) > MIN_UNIT_SEPARATION) est.add(abs(dxP / dxU))
+            if (abs(dyU) > MIN_UNIT_SEPARATION) est.add(abs(dyP / dyU))
+        }
+        if (est.isEmpty()) return null
+        est.sort()
+        return est[est.size / 2]
     }
 
     private fun saveAndFinish() {

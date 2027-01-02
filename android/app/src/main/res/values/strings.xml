@@ -557,7 +557,7 @@
     <string name="team_you_detail">Dette er deg.</string>
     <string name="hunt_date_label">Dato</string>
     <string name="hunt_outcome_label">Utfall</string>
-    <string name="result_points_prefix">Poeng: %1$.1f  (%2$d)</string>
+    <string name="result_points_prefix">Poeng: %1$d  (%2$.1f)</string>
 
     <!-- ============ Runde 8 ============ -->
     <string name="share_dev_images">Del bilder med utvikler</string>

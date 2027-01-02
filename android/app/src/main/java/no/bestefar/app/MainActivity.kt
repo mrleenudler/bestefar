@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -474,7 +475,29 @@ class MainActivity : AppCompatActivity() {
         } else if (reopenMenyOnResume) {
             reopenMenyOnResume = false; openDropdown(TAB_MENY)
         }
+        showPendingUploadFate()
         maybeAskFollowUp()
+    }
+
+    /**
+     * Kvittering for en donasjon brukeren selv ba om å sende (issue #24).
+     *
+     * Skjermen som startet sendingen går hit med én gang bildet er lagt i kø,
+     * mens svaret fra nettet kommer sekunder senere — så kvitteringen må vises
+     * av skjermen som faktisk er framme, ikke av den som er ferdig. Se
+     * [Sync.pendingFate].
+     *
+     * `LENGTH_LONG`, fordi dette er det eneste svaret brukeren får på om bildet
+     * kom fram.
+     */
+    private fun showPendingUploadFate() {
+        val fate = Sync.pendingFate ?: return
+        Sync.pendingFate = null
+        Toast.makeText(this, when (fate) {
+            Sync.Fate.SENT -> R.string.upload_sent
+            Sync.Fate.QUEUED -> R.string.upload_queued
+            Sync.Fate.FAILED -> R.string.upload_failed
+        }, Toast.LENGTH_LONG).show()
     }
 
     override fun onStop() {

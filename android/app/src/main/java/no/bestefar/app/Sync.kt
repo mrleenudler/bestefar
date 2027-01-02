@@ -42,12 +42,38 @@ object Sync {
      * for å gå tapt i et forsøk på å sende den for tidlig.
      *
      * Samme rekkefølge og samme grunn som `capture_trigger` (issue #11): server
-     * først, klient etterpå. Legg [TAG_USER_CONFIRMED] til her når backend har
-     * meldt at verdien er i produksjon.
+     * først, klient etterpå. Legg en ny tagg til her først når backend har
+     * meldt at verdien er i produksjon — og da lest som at **begge**
+     * Fly-maskinene er rullet, ikke som en `200` fra `/health`: proxyen velger
+     * én maskin, så et grønt svar kan komme fra den som allerede er oppdatert.
+     *
+     * [TAG_USER_CONFIRMED] ble lagt til 2027-01-02 (issue #26), etter
+     * `Deploy backend` 53273592318: «[1/2] Machine 0804d76be264d8 is now in a
+     * good state» og «[2/2] Machine 815990c94e1e98 is now in a good state».
      */
-    private val WIRE_TAGS = setOf(TAG_OCR_MATCH, TAG_OCR_MISMATCH, TAG_REJECTED)
+    private val WIRE_TAGS = setOf(TAG_OCR_MATCH, TAG_OCR_MISMATCH, TAG_REJECTED,
+                                  TAG_USER_CONFIRMED)
     /** Sendes når en gammel kø-fil ikke har konfidens. Backenden lagrer den rått. */
     private const val UNKNOWN_CONFIDENCE = -1.0
+
+    /**
+     * Utfallet av den siste donasjonen brukeren selv ba om å sende, som ennå
+     * ikke er vist for vedkommende.
+     *
+     * **Hvorfor det ligger her og ikke i en toast fra skjermen som sendte**
+     * (issue #24): sendingen går til hovedskjermen i det bildet er lagt i kø
+     * (eiers bestilling 2026-12-31), mens svaret fra nettet kommer flere
+     * sekunder senere. Skjermen som startet sendingen er da ferdig, og
+     * kvitteringen «Sendt til feilanalyse. Takk!» har ingen synlig flate å
+     * vises på. Eier meldte 2027-01-02 at det ikke kom noen bekreftelse i det
+     * hele tatt på wifi.
+     *
+     * Derfor skrives utfallet hit, og skjermen som FAKTISK er framme viser det
+     * og nullstiller feltet ([MainActivity.onResume]). Da er det umulig at
+     * kvitteringen forsvinner med skjermen som ba om den.
+     */
+    @Volatile
+    var pendingFate: Fate? = null
 
     /**
      * Serverens grense for bildet i en donasjon (`MAX_UPLOAD_BYTES`,
