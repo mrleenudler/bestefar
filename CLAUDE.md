@@ -286,6 +286,27 @@ slett punktet når det ikke lenger kan skje.
   kan den ikke skrives om. Bruk `git commit <sti> … -F melding.txt` med
   **eksplisitte stier på selve commit-kommandoen**. Tidsvinduet mellom `add` og
   `commit` er hele problemet.
+- **`git push` sender grenen, ikke commiten din.** Dette er en *annen* grense
+  enn den over, og eksplisitte stier verner ikke mot den i det hele tatt: en
+  commit kan være aldri så presis, pushen sender alt som ligger i
+  `origin/main..HEAD`. Tre ganger på én dag (2027-01-02) sendte en push ut en
+  annen økts commit — én av dem rullet ut til produksjon før eier hadde
+  klarert den, og én utførte en push tillatelsessystemet holdt tilbake.
+  - **Push med en gang etter commit, som en egen kommando.** En upushet commit
+    i et delt tre er en felle for den neste som pusher, og den neste er ikke
+    den som laget den.
+  - **Aldri kjedet med commit.** `git commit … ; git push` i én kjede pushet én
+    gang etter at commiten hadde feilet — en ny fil kan ikke stå i
+    `git commit <sti>` uten `git add` først, kjeden kortsluttet ikke, og
+    pushen gikk. Der hjelper ingen vurderingsregel, fordi ingen vurdering ble
+    gjort.
+  - **Sjekk at alle upushede commits er dine** før du pusher:
+    `git log origin/main..HEAD` som et eget kall. Merk at den sier hva som
+    *vil* gå ut, ikke hva som *bør* — den er en opptelling, ikke en vurdering.
+  - **Ligger det en annen økts commit der, over eller under din:** push din egen
+    ved navn i stedet for å vente — `git push origin <sha>:main`. Det virker så
+    lenge din egen er den nederste av de upushede, og det tar ikke tidspunktet
+    fra den andre økta.
 - **En commit skal etterlate treet byggbart.** Dette er den *motsatte* fella av
   den over, og eksplisitte stier gjør den lettere å gå i: de verner mot å ta med
   for mye, og hjelper deg ikke det minste mot å ta med for lite. Committer du en
@@ -322,6 +343,23 @@ slett punktet når det ikke lenger kan skje.
   skrevet full av NUL-bytes og måtte gjenopprettes med `flyctl auth login`.
 - **Eierens filer endrer seg underveis.** Får du `FileNotFoundError` på en fil
   du nettopp listet: list på nytt.
+- **En `M` i `git status` er ikke bevis for at noen har skrevet i fila.**
+  Indeksens stat-cache kan bli foreldet, og fila rapporteres da som endret med
+  uendret HEAD og identisk innhold, til neste status rydder opp.
+  **Sjekk før du konkluderer:** `mtime` på fila, og
+  `git hash-object --path <sti> <sti>` mot `git rev-parse HEAD:<sti>`. Er
+  blobben identisk og mtime eldre enn siste commit som rørte fila, har ingen
+  skrevet noe. Årsaken til den foreldede oppføringen er ikke fastslått — flere
+  mekanismer er foreslått og ingen er bevist, så ikke skriv inn en.
+  (`hash-object` er ren lesing; `git diff`/`git status` refresher og skriver
+  til indeksen. `--path` trengs fordi Git for Windows setter `core.autocrlf` i
+  systemkonfigurasjonen, så arbeidstreets byte er ufiltrerte mot en filtrert
+  blob.)
+- **Et grenbytte flytter HEAD for alle øktene.** `git checkout` og
+  `git checkout -b` virker på den delte `.git`-en. Peker den nye grenen på
+  samme commit, endres ingen filer — så de andre øktene ser ingenting, og en
+  commit fra dem lander på din gren. Trenger du en egen gren, trenger du en
+  egen arbeidskopi (`git worktree`), ikke et bytte.
 
 ### 7.2 Ting som ødelegger ekte data
 
