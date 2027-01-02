@@ -292,6 +292,53 @@ def test_user_confirmed_i_objektnoekkelen(client, session, r2):
     assert fa.object_key in r2["lagret"]
 
 
+# --- test_sample: innsamlet, ikke rapportert (issue #29) ------------------
+#
+# MIDLERTIDIG. Testbryteren «Send alle bilder (test)» sender hvert bilde i
+# testfasen; verdien klassifiserer ingen feil, den merker innsamlet materiale.
+# Bryteren fjernes foer butikklansering - sluttbetingelsen staar i
+# AAPNE_PUNKTER.md som unntak fra AAP-B13/#10.
+
+def test_test_sample_lagres(client, session, r2):
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"tag": "test_sample"})
+    assert r.status_code == 201, r.text
+    assert session.get(FailedAnalysis, r.json()["id"]).tag == "test_sample"
+
+
+def test_test_sample_i_objektnoekkelen(client, session, r2):
+    """
+    11 tegn mot kolonnens 16. Understreken er uendret gjennom `quote(safe='/')`
+    i `objstore._sti` - den staar i det ureserverte settet - saa noekkelen er
+    den samme paa traaden som i basen.
+    """
+    from app.models import FailedAnalysis
+
+    r = _send(client, felt={"tag": "test_sample"})
+    fa = session.get(FailedAnalysis, r.json()["id"])
+    assert fa.object_key.startswith("feilanalyse/test_sample/")
+    assert fa.object_key in r2["lagret"]
+
+
+def test_test_sample_baerer_gate_summary_og_capture_trigger(client, session, r2):
+    """
+    Hele poenget med innsamlingen: testbildene skal ha konteksten som gjoer dem
+    brukbare for AAP-K8. Taggen staar ved siden av de to andre feltene, ikke i
+    stedet for dem.
+    """
+    from app.models import FailedAnalysis
+
+    kropp = ('{"frames": 42, "duration_ms": 7000, '
+             '"blocked": {"glare": 40, "sharpness": 12}}')
+    r = _send(client, felt={"tag": "test_sample", "capture_trigger": "timeout",
+                            "gate_summary": kropp})
+    assert r.status_code == 201, r.text
+    fa = session.get(FailedAnalysis, r.json()["id"])
+    assert (fa.tag, fa.capture_trigger) == ("test_sample", "timeout")
+    assert fa.gate_summary["blocked"]["glare"] == 40
+
+
 def test_tag_kolonnen_har_ingen_check_og_trenger_derfor_ingen_migrasjon():
     """
     Forutsetningen for at en ny tag-verdi ikke krever migrasjon.

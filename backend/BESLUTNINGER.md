@@ -1562,6 +1562,58 @@ blitt kastet. Regelen sto bare i `CaptureTrigger`-docstringen og under
 *Kilde: issue #19; `Felttest/2026-12-29/RAPPORT.md` §3 og §8; `models/base.py`,
 `FailedTag`; `tests/test_failed_analyses.py`, seksjonen «user_confirmed».*
 
+## B-60 `test_sample` som tag-verdi, med sluttbetingelse i stedet for en dato
+
+**Kontekst.** Eier vil samle inn testmateriale i testfasen (issue #29).
+Testbryteren «Send alle bilder (test)» i Utvikler-menyen er av som standard og
+sender hvert bilde med analyseresultat, OCR-verdier, `gate_summary` og brukerens
+valg. Det er materialet ÅP-K8 mangler.
+
+**Valg.** Ny verdi i `FailedTag`: `test_sample`.
+
+**Dette er et unntak fra hva enumet betyr, og unntaket er bevisst.** `tag` svarer
+på *hva donasjonen viser*. De fire andre verdiene gjør det: tre beskriver hva
+analysen viste, én at et menneske godtok tallene. `test_sample` beskriver
+ingenting om bildet — den sier bare at det er **innsamlet, ikke rapportert**. Et
+testbilde er strengt tatt ikke en feilanalyse; det kommer bare inn på samme rute.
+
+**Forkastet: eget felt, slik `capture_trigger` ble løst (B-53).** Et
+`is_test_sample: bool` ville vært mer ærlig mot enumets betydning, men det gir en
+kolonne som skal fjernes igjen, altså en migrasjon nå og en til senere — mot null
+migrasjoner for en enum-verdi (B-33). For noe som per definisjon er midlertidig,
+er det feil vei å betale.
+
+**Forkastet: egen rute.** `POST /v1/test-samples` ville holdt testmaterialet ute
+av `failed_analyses` og gjort opprydningen til en `DROP TABLE`. Men den dupliserer
+hele mottaket — bildevalidering, R2-opplasting, objektnøkkel, 503-håndteringen
+når lagringen er nede — og duplisert kode som skal slettes igjen, blir ikke
+slettet; den blir den nye veien. Avveiningen falt på at én tabell med en tagg som
+kan filtreres bort, er lettere å rydde enn to kodeveier.
+
+**Sluttbetingelsen er en betingelse, ikke en dato.** «Bryteren og `test_sample`
+fjernes før butikklansering», bundet til en hendelse som uansett må skje.
+Begrunnelsen står i rot-`CLAUDE.md` §7.3: en advarsel i en kommentar er ikke et
+tiltak, og et unntak med «ryddes opp senere» blir permanent. Dette unntaket
+gjelder nøyaktig den koblingen resten av ÅP-B13 ble laget for å fjerne — at
+vellykkede scans ikke skal sende bilde — så det er ikke et sted å være vag.
+
+**Tre forhold meldt til eier og ikke besluttet her**, fordi «send hvert bilde» er
+et annet bruksmønster enn ruten ble dimensjonert for:
+
+1. Ruten har **ingen kvote og ingen ratebegrensning**. `ratelimit.py` brukes bare
+   av `/v1/feedback` og `/v1/friends`; `app/main.py` har ingen middleware. Inntil
+   8 MB per bilde (`MAX_UPLOAD_BYTES`), uten øvre grense på antall.
+2. **En kvote per bruker kan ikke legges på uten å oppheve B-52.** Raden har
+   ingen `user_id` — fjernet i `b8d24a0f5c17` for at donasjonen ikke skal kunne
+   knyttes til en konto. En grense måtte vært per IP (i minnet, per maskin, og
+   alt kjent unøyaktig — ÅP-B9) eller global.
+3. **Ingenting håndhever lagringsfristene** (ÅP-B14), og `test_sample` blir etter
+   alt å dømme den hyppigste verdien i tabellen i testfasen.
+
+*Kilde: issue #29; eiers bestilling 2027-01-02; `models/base.py`, `FailedTag`;
+`AAPNE_PUNKTER.md`, ÅP-B13, «Midlertidig unntak i testfasen»;
+`tests/test_failed_analyses.py`, seksjonen «test_sample».*
+
 ---
 
 # Beslutninger uten dokumentert begrunnelse
