@@ -1912,6 +1912,38 @@ det å verne data brukeren har samlet i et helt år. **Kan ikke avgjøres i kode
 — det er et produktvalg om hvor påtrengende appen har lov til å være, og det er
 eierens.
 
+### ÅP-U34 — Den ytre tidsvakten på analysen: tråden og grensen · label `ui` · krever eier
+
+Eiers bestilling 2027-01-02: «vis det som feilet analyse, og legg inn en ytre
+tidsvakt som reserve», etter kjernens funn at ett bilde brukte over fire
+minutter der fem andre brukte 1,2–1,7 sekunder. Issue **#35**. To ting i den kan
+ikke avgjøres i kode.
+
+**1. Hva som skal skje med køen bak en hengende analyse.**
+`BestefarCore.analyze` er et blokkerende JNI-kall og kan ikke avbrytes utenfra —
+vakten gir opp å *vente*, den stopper ikke arbeidet. `analysisExecutor`
+(`CaptureActivity.kt:67`) er **én tråd**, så den hengende analysen blokkerer alle
+senere. Viser appen «feilet analyse» og brukeren scanner på ny, står det neste
+kallet i kø bak det første og henger også — brukeren får da en feilmelding, prøver
+igjen, og henger igjen, uten noe som forklarer hvorfor. **Vakten ville i det
+tilfellet gjort appen mindre brukbar enn uten den.**
+
+De to opplagte utveiene har hver sin pris: én tråd per analyse (flere
+samtidige 50 MB-bitmaps i minnet), eller forkast og gjenopprett executoren (det
+hengende arbeidet fortsetter usett til det er ferdig). Ingen av dem er gratis, og
+valget avgjør hva brukeren faktisk opplever når det skjer igjen.
+
+**2. Grensen.** 15 sekunder er foreslått — nær to ganger auto-capture-vinduet på
+8 s, og ti ganger den målte normaltiden med margin. **Tallet er ukalibrert og er
+en terskel**, altså eiers. Det bør ligge på terskelflaten i testmodus
+(`Tuning.kt`, v0.37) så det kan prøves på banen uten nytt bygg, på samme måte som
+ÅP-U2. Grensen må dessuten ligge *utenfor* kjernens egen indre tidsgrense, som
+ikke er bygget ennå — så den kan ikke tallfestes endelig før den finnes.
+
+Det som **ikke** er åpent: at vakten ikke kan avbryte kallet, og at et sent svar
+må dø stille uten å tegne seg oppå en skjerm som ikke finnes lenger (samme klasse
+som issue #24). Begge er håndverk, og de bygges når 1 og 2 er avklart.
+
 ---
 
 ## Avklart
