@@ -112,13 +112,42 @@ fra den som allerede er oppdatert, mens halvparten av innsendingene ville fått
 422. Og 422 er ikke `retryable`, altså stille datatap av nøyaktig de donasjonene
 taggen finnes for.
 
+### Testmodus viser hva OCR faktisk leste (#25, måledelen)
+
+Eier meldte at OCR ikke så ut til å lese poenglista i det hele tatt. Årsaken er
+ikke funnet — den kan ikke finnes fra skrivebordet — men grunnen til at den er
+vanskelig å finne er rettet: **`Inconclusive` var ett svar på sju ulike ting.**
+
+Avlesningen stopper nå med en navngitt grunn, og testmodus viser den nederst på
+resultatskjermen sammen med hva som faktisk ble lest: antall ord, antall rader,
+de nummererte parene, kjeden, `SUM`-verdien, og alle ordene ML Kit fant. De sju
+stoppene er:
+
+1. kjernen fant ingen treff — **OCR kjøres ikke i det hele tatt**
+2. ML Kit feilet
+3. ML Kit fant ingen tekst
+4. ingen rader med løpenummer + poeng
+5. nummererte par funnet, men ingen kjede som begynner på 1
+6. kjeden er lengre enn `MAX_SHOTS`
+7. tallene står ikke i én loddrett kolonne — eller `SUM`-kontrollen slo til
+
+**Punkt 1 er verdt å merke seg for kjernens #27.** Uten treff kjøres OCR aldri,
+så `SUM 0` kan i dag ikke bekrefte en tom skive — den grenen må åpnes før
+`gate_require_hits` kan fjernes.
+
+Blokka er usynlig uten både `DevTools.ENABLED` og `testMode`, og den viser
+**ikke** en avlesning fra et tidligere bilde: `OcrVerifier.last` overlever fra
+forrige serie, så `ocrRan` skiller «leste ingenting» fra «ble aldri kjørt». En
+diagnoseblokk fra feil bilde ville vært verre enn ingen.
+
 ### Ikke med i denne runden
 
-- **#25, at OCR ikke leser poenglista i det hele tatt.** Det eneste punktet med
-  ukjent årsak. Det rører samme kode som kjernens #27 (tom skive skal gi `BF_OK`
-  med 0 treff), og rekkefølgen mellom dem ligger hos eier: fjernes
-  `gate_require_hits` før `SUM 0`-kontrollen finnes i klienten, blir en mislykket
-  analyse til «0 poeng» i stedet for en feilmelding.
+- **#25s andre halvdel: selve årsaken.** Den krever at måledelen over kjøres på
+  enhet. Issuet står åpent.
+- **#27-rekkefølgen.** Fjernes `gate_require_hits` før `SUM 0`-kontrollen finnes
+  i klienten, blir en mislykket analyse til «0 poeng» i stedet for en
+  feilmelding. Avveiningen ligger hos eier.
+- **#30, OCR-presedensen og «Lagre leste poeng».** Sperret på to svar fra eier.
 - **#28, zoom på bekreftelsesskjermen.** Eier kaller den langsiktig.
 
 ## v0.38 — tidsgrensen lyver ikke lenger, og scan-skjermen er rolig

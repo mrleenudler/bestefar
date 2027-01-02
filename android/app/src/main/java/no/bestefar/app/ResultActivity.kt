@@ -148,6 +148,12 @@ class ResultActivity : AppCompatActivity() {
      * [hitsPx]. Brukes bare til aa regne ut hvor mange piksler ett ringsteg er
      * paa fotoet (issue #23) — ikke til visning.
      */
+    /**
+     * Ble OCR kjoert for DENNE serien? [OcrVerifier.last] overlever fra forrige
+     * avlesning, og en diagnoseblokk fra et tidligere bilde ville vaert verre
+     * enn ingen (issue #25).
+     */
+    private var ocrRan = false
     private var hitRRel: DoubleArray = DoubleArray(0)
     private var hitTheta: DoubleArray = DoubleArray(0)
     /** Se [EXTRA_GATE_SUMMARY]. Kun til donasjonen. */
@@ -377,6 +383,7 @@ class ResultActivity : AppCompatActivity() {
         if (bmp == null) { renderOrConfirm(); return }
 
         OcrVerifier.verify(bmp, imageRotation, r.shots.map { it.decimal }) { result ->
+            ocrRan = true
             when (result) {
                 is OcrVerifier.Result.Match -> {
                     // Sømløs oppdatering til OCR-poengene (sortert mapping)
@@ -389,6 +396,7 @@ class ResultActivity : AppCompatActivity() {
                 is OcrVerifier.Result.Mismatch -> {
                     ocrScores = result.scores; ocrAgrees = false
                     renderConfirm()
+                    addOcrDiagnostics()
                 }
                 is OcrVerifier.Result.CountMismatch -> {
                     // Ulikt antall er ogsaa uenighet: poenglista til venstre og
@@ -397,6 +405,7 @@ class ResultActivity : AppCompatActivity() {
                     ocrScores = result.scores; ocrAgrees = false
                     overDetected = result.overDetected
                     renderConfirm()
+                    addOcrDiagnostics()
                 }
                 OcrVerifier.Result.Inconclusive -> renderOrConfirm()
             }
@@ -412,6 +421,35 @@ class ResultActivity : AppCompatActivity() {
      */
     private fun renderOrConfirm() {
         if (timedOut) renderConfirm() else render()
+        addOcrDiagnostics()
+    }
+
+    /**
+     * Hva OCR faktisk leste — kun i testmodus (issue #25).
+     *
+     * **Hvorfor dette er et målepunkt og ikke en feilmelding:**
+     * [OcrVerifier.Result.Inconclusive] er ett svar på seks ulike grunner, og
+     * fra utsiden ser «fant ingen poengliste» likt ut som «fant lista, men
+     * SUM stemte ikke». Eier meldte 2027-01-02 at OCR ikke så ut til å lese
+     * lista i det hele tatt; uten denne blokka kan ikke årsaken skilles fra
+     * symptomet, og neste runde ville vært gjetting.
+     *
+     * Legges nederst på skjermen som er tegnet, slik at den ikke flytter på noe
+     * brukeren skal se. Den er usynlig uten både [DevTools.ENABLED] og
+     * `testMode`.
+     */
+    private fun addOcrDiagnostics() {
+        if (!DevTools.ENABLED || !store.testMode) return
+        content.addView(Ui.vspace(this, 12))
+        if (!ocrRan) {
+            // «Ingen blokk» ville vaert tvetydig: leste OCR ingenting, eller ble
+            // den aldri kjoert? Det skal staa.
+            content.addView(Ui.hint(this,
+                "OCR ble ikke kjoert for denne serien (ingen bildefil aa lese)."))
+            return
+        }
+        val d = OcrVerifier.last ?: return
+        content.addView(Ui.hint(this, d.describe()))
     }
 
     /**

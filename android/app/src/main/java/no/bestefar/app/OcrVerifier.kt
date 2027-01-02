@@ -79,6 +79,61 @@ object OcrVerifier {
         object Inconclusive : Result()
     }
 
+    /**
+     * Hva avlesningen FAKTISK så, og hvor den eventuelt stoppet (issue #25).
+     *
+     * **Hvorfor den finnes:** `Inconclusive` er ett svar på seks ulike grunner —
+     * ingen tekst, ingen nummererte rader, kjede uten 1-er, for mange rader,
+     * tall som ikke står i kolonne, eller SUM-kontroll som ikke stemmer. Fra
+     * utsiden er de seks umulige å skille, og eier meldte 2027-01-02 at OCR ikke
+     * så ut til å lese poenglista i det hele tatt. Uten dette målepunktet er
+     * neste runde også gjetting.
+     *
+     * Fylles ved hver avlesning og leses av testmodus. [stop] er null når
+     * avlesningen gikk igjennom.
+     */
+    class Diagnostics(
+        val elements: List<String>,
+        val rowCount: Int,
+        val numbered: List<Pair<Int, Double>>,
+        val chain: List<Double>,
+        val sum: Int?,
+        val stop: String?,
+    ) {
+        /** Én blokk for testmodus. Bevisst kort — den skal leses på standplass. */
+        fun describe(): String = buildString {
+            append("OCR: ${elements.size} ord, $rowCount rader\n")
+            append("Nummererte par: ")
+            append(if (numbered.isEmpty()) "ingen"
+                   else numbered.joinToString(" ") { "${it.first}:${it.second}" })
+            append("\nKjede: ")
+            append(if (chain.isEmpty()) "ingen" else chain.joinToString(" "))
+            append("\nSUM: ${sum ?: "ikke funnet"}")
+            append("\nStoppet: ${stop ?: "nei - avlesningen gikk igjennom"}")
+            if (elements.isNotEmpty()) {
+                append("\n\nAlle ord:\n")
+                append(elements.joinToString(" | "))
+            }
+        }
+    }
+
+    /** Siste avlesning. Se [Diagnostics]. */
+    @Volatile
+    var last: Diagnostics? = null
+        private set
+
+    /** Samles under avlesningen og fryses til en [Diagnostics] til slutt. */
+    private class Diag {
+        var elements: List<String> = emptyList()
+        var rowCount = 0
+        var numbered: List<Pair<Int, Double>> = emptyList()
+        var chain: List<Double> = emptyList()
+        var sum: Int? = null
+        var stop: String? = null
+
+        fun freeze() = Diagnostics(elements, rowCount, numbered, chain, sum, stop)
+    }
+
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /** Løpenummeret i venstre kolonne: «1», «12». */
@@ -104,10 +159,22 @@ object OcrVerifier {
      */
     fun verify(bitmap: Bitmap, rotationDegrees: Int, detected: List<Double>,
                onDone: (Result) -> Unit) {
-        if (detected.isEmpty()) { onDone(Result.Inconclusive); return }
+        if (detected.isEmpty()) {
+            // Merk: uten treff kjoeres OCR ikke i det hele tatt. Det er ogsaa
+            // grensesnittet mot kjernens tomme skive (issue #27) - skal SUM 0
+            // kunne bekrefte en bomserie, maa denne grenen aapnes.
+            last = Diag().apply { stop = "kjernen fant ingen treff - OCR ble ikke kjoert" }
+                .freeze()
+            onDone(Result.Inconclusive); return
+        }
         recognizer.process(InputImage.fromBitmap(bitmap, rotationDegrees))
             .addOnSuccessListener { text -> onDone(evaluate(text, detected)) }
-            .addOnFailureListener { onDone(Result.Inconclusive) }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "ML Kit feilet", e)
+                last = Diag().apply { stop = "ML Kit feilet: ${e.javaClass.simpleName}" }
+                    .freeze()
+                onDone(Result.Inconclusive)
+            }
     }
 
     /** Ett element i teksten: ordet og boksen det ble lest i. */
@@ -120,9 +187,11 @@ object OcrVerifier {
     private class Reading(val scores: List<Double>, val sum: Int?)
 
     private fun evaluate(text: Text, detected: List<Double>): Result {
-        val reading = readScoreList(text)
+        val d = Diag()
+        val reading = readScoreList(text, d)
         if (reading == null) {
-            Log.i(TAG, "fant ingen poengliste med loepenummer - ingen mening")
+            Log.i(TAG, "fant ingen poengliste: ${d.stop}")
+            last = d.freeze()
             return Result.Inconclusive
         }
         // KONTROLLEN: summen av heltallsdelene mot apparatets eget SUM-felt.
@@ -134,9 +203,12 @@ object OcrVerifier {
             if (fromList != sum) {
                 Log.i(TAG, "SUM-kontroll feilet: lista gir $fromList, skjermen " +
                     "sier $sum - forkaster avlesningen")
+                d.stop = "SUM-kontrollen: lista gir $fromList, skjermen sier $sum"
+                last = d.freeze()
                 return Result.Inconclusive
             }
         }
+        last = d.freeze()
         return compare(detected, reading.scores)
     }
 
@@ -146,7 +218,7 @@ object OcrVerifier {
      * Returnerer null når strukturen ikke finnes — da er det ingen poengliste i
      * bildet, uansett hvor mange tall det måtte inneholde.
      */
-    private fun readScoreList(text: Text): Reading? {
+    private fun readScoreList(text: Text, d: Diag): Reading? {
         val els = ArrayList<El>()
         for (block in text.textBlocks)
             for (line in block.lines)
@@ -155,9 +227,11 @@ object OcrVerifier {
                     val t = e.text.trim()
                     if (t.isNotEmpty()) els.add(El(t, box))
                 }
-        if (els.isEmpty()) return null
+        d.elements = els.map { it.text }
+        if (els.isEmpty()) { d.stop = "ML Kit fant ingen tekst i bildet"; return null }
 
         val rows = groupIntoRows(els)
+        d.rowCount = rows.size
 
         // Løpenummer + poeng, i radrekkefølge ovenfra og ned.
         val numbered = ArrayList<Pair<Int, Pair<Double, Rect>>>()
@@ -183,15 +257,23 @@ object OcrVerifier {
 
         // Kjeden må begynne på 1 og gå uten hull. Det er dét som gjør lista til
         // en liste, og det er dét snittraden og streiftallene ikke har.
+        d.numbered = numbered.map { it.first to it.second.first }
         val run = ArrayList<Pair<Double, Rect>>()
         for ((idx, value) in numbered) {
             if (idx == run.size + 1) run.add(value) else if (idx == 1) {
                 run.clear(); run.add(value)
             }
         }
-        if (run.isEmpty()) return null
+        d.chain = run.map { it.first }
+        if (run.isEmpty()) {
+            d.stop = if (numbered.isEmpty())
+                "ingen rader med loepenummer + poeng"
+            else "fant nummererte par, men ingen kjede som begynner paa 1"
+            return null
+        }
         if (run.size > SeriesRecord.MAX_SHOTS) {
             Log.i(TAG, "leste ${run.size} nummererte poeng, over MAX_SHOTS")
+            d.stop = "kjeden er ${run.size} lang, over MAX_SHOTS (${SeriesRecord.MAX_SHOTS})"
             return null
         }
         // Poengene skal stå i én kolonne. Uten denne sjekken kunne et nummerert
@@ -199,9 +281,12 @@ object OcrVerifier {
         // en serie.
         if (!sameColumn(run.map { it.second })) {
             Log.i(TAG, "de nummererte tallene staar ikke i én kolonne")
+            d.stop = "de ${run.size} tallene staar ikke i én loddrett kolonne"
             return null
         }
-        return Reading(run.map { it.first }, readSum(rows))
+        val sum = readSum(rows)
+        d.sum = sum
+        return Reading(run.map { it.first }, sum)
     }
 
     /**
