@@ -100,6 +100,17 @@ def partition(vals):
     return sorted(tuple(g) for g in groups.values())
 
 
+def informative(answer_part, R):
+    """Har "deler likt som svaret" i det hele tatt kraft paa dette bildet?
+
+    Gir bildet R ULIKE svar, er svarpartisjonen R energrupper - og da matcher
+    ETHVERT felt med R ulike verdier, som nesten alle kontinuerlige felt har
+    under stoey. Det er en degenerert match og ikke et funn. Testen krever at
+    minst én svargruppe har mer enn én kjoering, saa det finnes noe aa forklare.
+    """
+    return len(answer_part) > 1 and any(len(g) > 1 for g in answer_part)
+
+
 def aligned_continuous(fl, answer_part):
     """Skiller en kontinuerlig stoerrelse svargruppene reelt, eller overlapper de?
     Krav: stoerste spredning INNEN en gruppe < halve minste avstand MELLOM dem."""
@@ -115,16 +126,29 @@ def aligned_continuous(fl, answer_part):
     return min(gaps) > 2.0 * max(max(widths), 1e-12)
 
 
+# Tidsgrense per kjoering. En tidsgrense er IKKE en maalefeil her - den er et
+# utfall: at +-1 LSB kan ta analysen fra sekunder til minutter er like mye en
+# manglende reproduserbarhet som en annen sum. Den telles derfor som et eget
+# svar og stopper ikke serien. (Maalt 2027-01-02: 124949 brukte >600 s paa én
+# stoeyvariant mens naboen brukte ~2 s.)
+RUN_TIMEOUT = 180
+
+
 def run_one(path):
     env = dict(os.environ)
     env.update(BF_DEBUG_STAGES="1", BF_DEBUG_OUTER="1",
                BF_DEBUG_RINGS="1", BF_DEBUG_HITS="1")
-    p = subprocess.run([str(CLI), str(path)], capture_output=True, text=True,
-                       timeout=600, env=env, errors="replace")
+    try:
+        p = subprocess.run([str(CLI), str(path)], capture_output=True, text=True,
+                           timeout=RUN_TIMEOUT, env=env, errors="replace")
+    except subprocess.TimeoutExpired:
+        return {}, "__TIMEOUT__"
     return parse(p.stderr), p.stdout.strip()
 
 
 def verdict(stdout):
+    if stdout == "__TIMEOUT__":
+        return "TIDSGRENSE>%ds" % RUN_TIMEOUT
     m = re.search(r'"status":"(\w+)"', stdout or "")
     status = m.group(1) if m else "?"
     if status != "OK":
@@ -151,6 +175,8 @@ def main():
     print()
 
     first_flip = {}
+    raw = []
+    degenerate = []
     for img_path in imgs:
         name = img_path.stem[:24]
         img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
@@ -180,6 +206,9 @@ def main():
 
         uv = sorted(set(verdicts))
         answer_part = partition(verdicts)
+        has_power = informative(answer_part, R)
+        raw.append({"bilde": name, "svar": verdicts,
+                    "rec": [{"%s.%s" % k: v for k, v in r.items()} for r in recs]})
         order = [(s, f) for s, _, fl in LADDER for f, _ in fl]
         order += [(s, "n") for s, _ in COUNTED]
 
@@ -198,7 +227,7 @@ def main():
             align = False
             if DISCRETE.get(key):
                 if len(uniq) > 1:
-                    if complete:
+                    if complete and has_power:
                         align = partition(vals) == answer_part
                     kind = "tellerdrift" if is_pop else "OMSLAG"
                     if not is_pop and first_struct is None:
@@ -215,7 +244,7 @@ def main():
                 fl = [float(v) for v in present]
                 spread = max(fl) - min(fl)
                 if spread > 0:
-                    if complete:
+                    if complete and has_power:
                         align = aligned_continuous(fl, answer_part)
                     lines.append("    drift       %-18s spenn %.4g (%.5g..%.5g)%s"
                                  % (label, spread, min(fl), max(fl),
@@ -226,7 +255,12 @@ def main():
                 lines.append("    MANGLER     %-18s i %d av %d kjoeringer"
                              % (label, len(vals) - len(present), len(vals)))
 
-        stabil = "STABIL" if len(uv) == 1 else "USTABIL(%d svar)" % len(uv)
+        if len(uv) == 1:
+            stabil = "STABIL"
+        elif not has_power:
+            stabil = "USTABIL(%d svar) - ALLE ULIKE, testen har ingen kraft" % len(uv)
+        else:
+            stabil = "USTABIL(%d svar)" % len(uv)
         print("%-24s %s" % (name, stabil))
         print("    svar: %s" % " | ".join(verdicts))
         print("    foerste strukturelle omslag : %s" % (first_struct or "-"))
@@ -234,14 +268,33 @@ def main():
         for ln in lines:
             print(ln)
         print()
+        sys.stdout.flush()   # en lang serie skal ikke miste alt paa en krasj
         if len(uv) > 1:
-            first_flip.setdefault(first_align or "(ingen deler likt)", []).append(name)
+            if has_power:
+                first_flip.setdefault(first_align or "(ingen deler likt)", []).append(name)
+            else:
+                degenerate.append(name)
 
-    print("===== OPPSUMMERING (kun ustabile bilder) =====")
-    print("Tidligste stadium som deler kjoeringene likt som svaret:")
+    import json
+    out_json = Path("_lsb_stages_raw.json")
+    out_json.write_text(json.dumps(raw, indent=1), encoding="utf-8")
+
+    n_inf = sum(len(v) for v in first_flip.values())
+    print("===== OPPSUMMERING =====")
+    print("Tidligste stadium som deler kjoeringene likt som svaret")
+    print("(kun de %d ustabile bildene der testen HAR kraft - dvs. minst to" % n_inf)
+    print(" kjoeringer deler svar, saa det finnes en gruppering aa forklare):")
     for k in sorted(first_flip, key=lambda x: -len(first_flip[x])):
         print("  %-26s %2d bilder: %s" % (k, len(first_flip[k]),
                                           ", ".join(n[-6:] for n in first_flip[k])))
+    if degenerate:
+        print()
+        print("%d bilder ga R ULIKE svar paa R kjoeringer - maksimalt ustabile." % len(degenerate))
+        print("Der er svarpartisjonen bare energrupper, og da matcher ethvert felt")
+        print("med R ulike verdier. Testen er derfor UTELATT for dem, ikke bestaatt:")
+        print("  " + ", ".join(n[-6:] for n in degenerate))
+    print()
+    print("Raadata per kjoering: %s (analysen kan gjoeres om uten ny CLI-kjoering)" % out_json)
     return 0
 
 
