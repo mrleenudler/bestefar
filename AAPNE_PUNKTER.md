@@ -230,7 +230,9 @@ etter at skiva kom i bildet:
 * 2 ble avvist av analysen
 
 Verste tilfelle: kl. 13:39:04 ble en **tom** skive (apparatet viste SUM 0 og tom
-skuddtabell) rapportert som «6 treff, 52 poeng». Gatingen avviste nøyaktig samme
+skuddtabell) rapportert som «6 treff, 52 poeng». *Den observasjonen har fått
+eget punkt — se ÅP-K9, der klassen er reprodusert på et annet bilde og er
+målbar mot oraklet. Bildet her er fasitraden `133904`.* Gatingen avviste nøyaktig samme
 skive 21 sekunder før og 34 sekunder etter; tidsgrensen overstyrte den.
 Tidsgrensen skiller altså ikke mellom de to tilfellene, og kan ikke gjøre det.
 **Dette er nå et UI-punkt og ikke bare en målekanal** — se forslag T1 i
@@ -1432,6 +1434,60 @@ Hengingen er altså borte, og ingenting annet flyttet seg. Merk at dette
 til denne ene hengingen, tidsvakten er vernet mot de ukjente. Eier har bestilt
 begge, og «hengingen er borte» er nøyaktig resonnementet som ville latt den
 neste stå uoppdaget.
+
+**Datapunkt 2027-01-02: to av tre tomme skiver finner ingen ringer.** Fasiten
+har tre bilder med 0 treff / SUM 0 (`hits_truth_felt.txt`, 133843/133904/133938).
+To av dem — 133904 og 133938 — svarer `REJECTED_NO_RINGS`, altså samme stadium
+som de 14 omslagene over. **Det er ikke vist at det er samme underliggende
+sak**, og står her som et datapunkt til et stadium som alt er identifisert, ikke
+som en egen diagnose. Det tredje bildet er verre og har eget punkt: ÅP-K9.
+
+### ÅP-K9 — Treff uten opphav på tom skive · label `kjerne`
+
+*Opprettet 2027-01-02. ID tildelt av koordinator. Oppdaget mens kjernens
+halvdel av #27 ble verifisert — ikke av #27-arbeidet, men av fasitsjekken etter
+det.*
+
+**Kjernen finner treff som ikke finnes, og melder dem som et gyldig svar.**
+
+| Bilde | Fasit (eier, panelavlest) | Kjernen gir |
+|---|---|---|
+| `bestefar_20261229_133843` | 0 treff, SUM 0, tom skuddtabell | **`BF_OK`, 12 treff, sum 59, konfidens 0,672** |
+
+Det er ikke en avvisning brukeren kan se bort fra: hun får **59 poeng på en tom
+skive**, uten noe signal om at noe er galt. Et feil svar som ser vellykket ut for
+begge parter er den klassen rot-`CLAUDE.md` §7.3 ber oss mistenke mest.
+
+**To observasjoner, samme klasse.** Dette er ikke første gang:
+
+* 2026-12-29 kl. **13:39:04** ble en tom skive rapportert som «6 treff, 52
+  poeng» av app 0.37 — sitert som verste tilfelle under ÅP-K1. Det er **samme
+  bilde** som fasitraden `133904` (filnavnet er `133904_6treff_sum52`).
+* 2027-01-02 gir `133843` 12 treff og sum 59 mot fasit 0/0, målt mot oraklet og
+  reproduserbart.
+
+Den første ble observert i felt og kunne ikke kjøres om; den andre kan kjøres når
+som helst. **Forskjellen er at klassen nå er målbar**, ikke at den er ny.
+
+**Avgrensning mot ÅP-U14, som den ikke skal slås sammen med:** ÅP-U14 er
+dubletter av *ekte* treff som ikke dedupliseres. Her er det treff uten opphav —
+det finnes ingen markør å duplisere. Samme symptom (for mange treff), ulik
+årsak, og en dedupliseringsfiks ville ikke rørt dette.
+
+**Konfidensmålet fanget det ikke.** 0,672 på tolv oppdiktede treff sier at
+interim-heuristikken i ÅP-K3 ikke skiller dette fra et ekte resultat. Det er en
+observasjon om heuristikken, ikke et forslag om å justere den — en terskel lagt
+oppå et mål som ikke måler dette, ville bare flyttet problemet.
+
+**Forholdet til #27:** ingen. Porten `gate_require_hits` var aldri den bindende
+begrensningen her — bildet når *gjennom* analysen og gir et svar. At #27 ble
+gjennomført endrer ingenting for dette bildet, og dette punktet løses ikke av
+noen portinnstilling.
+
+**Ikke besluttet, og kan ikke besluttes i kode:** hva som er riktig oppførsel når
+analysen finner markører på en skive der det ikke er noen. Å avvise er ikke
+åpenbart bedre enn å svare 0 — begge er gjetninger så lenge deteksjonen tror den
+ser tolv treff. Det som mangler først er en diagnose av *hva* de tolv er.
 
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»
