@@ -22,8 +22,30 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Sync {
 
     private const val TAG = "BestefarSync"
-    /** Format på sidecar-JSON. 1 = før backend-kobling (kun detected + tag). */
-    private const val SIDECAR_VERSION = 2
+    /**
+     * Format på sidecar-JSON. 1 = før backend-kobling (kun detected + tag).
+     * 3 = `gate_summary` (v0.38).
+     */
+    private const val SIDECAR_VERSION = 3
+
+    const val TAG_OCR_MATCH = "ocr_match"
+    const val TAG_OCR_MISMATCH = "ocr_mismatch"
+    const val TAG_REJECTED = "rejected"
+    /** Brukeren saa bildet og godtok treffene (T1a, v0.38). */
+    const val TAG_USER_CONFIRMED = "user_confirmed"
+
+    /**
+     * Taggene serveren kjenner i dag (`backend/KONTRAKT.md` §3). **Enumet er
+     * backendens**, og en ukjent verdi gir 422 — som ikke er `retryable`, så
+     * køelementet ville blitt kastet. Et element med en tagg som ikke står her
+     * blir derfor stående i køen til verdien er rullet ut (issue #19), i stedet
+     * for å gå tapt i et forsøk på å sende den for tidlig.
+     *
+     * Samme rekkefølge og samme grunn som `capture_trigger` (issue #11): server
+     * først, klient etterpå. Legg [TAG_USER_CONFIRMED] til her når backend har
+     * meldt at verdien er i produksjon.
+     */
+    private val WIRE_TAGS = setOf(TAG_OCR_MATCH, TAG_OCR_MISMATCH, TAG_REJECTED)
     /** Sendes når en gammel kø-fil ikke har konfidens. Backenden lagrer den rått. */
     private const val UNKNOWN_CONFIDENCE = -1.0
 
@@ -48,7 +70,8 @@ object Sync {
      */
     fun queue(ctx: Context, seriesId: String, tag: String, statusCode: Int,
               confidence: Double, detected: List<Double>, ocr: List<Double>?,
-              imagePath: String?, timedOut: Boolean = false) {
+              imagePath: String?, timedOut: Boolean = false,
+              gateSummary: String? = null) {
         try {
             val d = dir(ctx).apply { mkdirs() }
             imagePath?.let { p ->
@@ -79,6 +102,11 @@ object Sync {
                 // Skrives likevel naa, saa koeen paa disk baerer opplysningen
                 // den dagen feltet er avtalt (issue #11).
                 put("capture_trigger", if (timedOut) "timeout" else "auto")
+                // Port-sammendraget (B-57). Sendes som TEKST over ledningen,
+                // og lagres derfor som tekst her ogsaa - en JSONObject ville
+                // blitt reserialisert med en annen noekkelrekkefoelge, og da
+                // maaler 2 KB-grensen noe annet enn det vi faktisk sender.
+                gateSummary?.let { put("gate_summary", it) }
             }
             File(d, "${seriesId}_$tag.json").writeText(meta.toString())
         } catch (e: Exception) {
@@ -87,44 +115,76 @@ object Sync {
         }
     }
 
-    /** `skipped` = vi prøvde ikke (offline, eller kun-wifi og vi er på mobildata). */
-    class Outcome(val sent: Int, val failed: Int, val dropped: Int, val skipped: Boolean) {
+    /**
+     * `skipped` = vi prøvde ikke (offline, eller kun-wifi og vi er på mobildata).
+     * `held` = elementer vi med vilje ikke sendte ennå (se [WIRE_TAGS]).
+     *
+     * [watched] er utfallet for ett bestemt element — se [flush]. Null når ingen
+     * ble fulgt, eller når det ikke lot seg avgjøre.
+     */
+    class Outcome(val sent: Int, val failed: Int, val dropped: Int,
+                  val skipped: Boolean, val held: Int = 0,
+                  val watched: Fate? = null) {
         val tried: Int get() = sent + failed + dropped
     }
+
+    /**
+     * Hva som skjedde med ÉN innsending. Finnes fordi meldingen til brukeren
+     * ellers må gjette: «Lagt i kø. Sendes når du er på nett.» ble vist på
+     * wifi, rett etter en vellykket sending (felttest 2026-12-29). Meldingen
+     * skal beskrive det som faktisk skjedde med akkurat dette bildet.
+     */
+    enum class Fate { SENT, QUEUED, FAILED }
 
     /**
      * Tøm køen. [force] hopper over kun-wifi-innstillingen (brukeren trykket
      * «Send nå» og vet hva de gjør) — men ikke over «er vi på nett i det hele
      * tatt», for da hadde vi bare ventet ut en timeout.
      */
-    fun flush(ctx: Context, force: Boolean = false, onDone: ((Outcome) -> Unit)? = null) {
+    fun flush(ctx: Context, force: Boolean = false, watch: String? = null,
+              onDone: ((Outcome) -> Unit)? = null) {
         val app = ctx.applicationContext
         val store = Store.get(app)
         val files = dir(app).listFiles { f -> f.name.endsWith(".json") }
+        // Alle de tre tidlige utgangene betyr det samme for et element som
+        // nettopp ble lagt i køen: det ligger der fortsatt.
         if (files == null || files.isEmpty()) {
             onDone?.let { Api.ui { it(Outcome(0, 0, 0, false)) } }
             return
         }
         if (!Api.online(app, wifiOnly = store.uploadWifiOnly && !force)) {
-            onDone?.let { Api.ui { it(Outcome(0, 0, 0, true)) } }
+            onDone?.let { Api.ui {
+                it(Outcome(0, 0, 0, true, watched = watch?.let { _ -> Fate.QUEUED })) } }
             return
         }
         if (!running.compareAndSet(false, true)) {
             // En tømming holder allerede på. Meld tilbake likevel, ellers blir
             // «Send nå»-knappen stående deaktivert i påvente av et svar som
             // aldri kommer.
-            onDone?.let { Api.ui { it(Outcome(0, 0, 0, false)) } }
+            onDone?.let { Api.ui {
+                it(Outcome(0, 0, 0, false, watched = watch?.let { _ -> Fate.QUEUED })) } }
             return
         }
 
         Api.io {
-            var sent = 0; var failed = 0; var dropped = 0
+            var sent = 0; var failed = 0; var dropped = 0; var held = 0
+            var watched: Fate? = null
             try {
                 for (meta in files.sortedBy { it.lastModified() }) {
-                    when (send(app, meta)) {
+                    val v = send(app, meta)
+                    when (v) {
                         Verdict.SENT -> sent++
                         Verdict.DROP -> dropped++
                         Verdict.KEEP -> failed++
+                        Verdict.HOLD -> held++
+                    }
+                    if (meta.name == watch) watched = when (v) {
+                        Verdict.SENT -> Fate.SENT
+                        Verdict.DROP -> Fate.FAILED
+                        // KEEP og HOLD er begge «ligger i køen ennå», og det er
+                        // det brukeren skal få vite. Forskjellen (nett kontra
+                        // serverversjon) hører i loggen, ikke i en toast.
+                        else -> Fate.QUEUED
                     }
                 }
                 dropOrphanImages(app)
@@ -132,11 +192,30 @@ object Sync {
             } finally {
                 running.set(false)
             }
-            onDone?.let { cb -> Api.ui { cb(Outcome(sent, failed, dropped, false)) } }
+            onDone?.let { cb -> Api.ui {
+                cb(Outcome(sent, failed, dropped, false, held, watched)) } }
         }
     }
 
-    private enum class Verdict { SENT, KEEP, DROP }
+    /**
+     * Legg i kø OG prøv å sende med én gang, og meld hva som skjedde med
+     * nettopp dette elementet. Den vanlige veien inn for en donasjon brukeren
+     * selv har bedt om å sende.
+     */
+    fun queueAndSend(ctx: Context, seriesId: String, tag: String, statusCode: Int,
+                     confidence: Double, detected: List<Double>, ocr: List<Double>?,
+                     imagePath: String?, timedOut: Boolean = false,
+                     gateSummary: String? = null, onDone: (Fate) -> Unit) {
+        queue(ctx, seriesId, tag, statusCode, confidence, detected, ocr,
+              imagePath, timedOut, gateSummary)
+        val name = "${seriesId}_$tag.json"
+        // Kom den ikke i kø i det hele tatt (for stort bilde, full disk), er
+        // det ingenting å vente på — og «lagt i kø» ville vært usant.
+        if (!File(dir(ctx), name).exists()) { onDone(Fate.FAILED); return }
+        flush(ctx, watch = name) { o -> onDone(o.watched ?: Fate.QUEUED) }
+    }
+
+    private enum class Verdict { SENT, KEEP, DROP, HOLD }
 
     private fun send(ctx: Context, meta: File): Verdict {
         val o = try {
@@ -163,12 +242,26 @@ object Sync {
         // (backend/KONTRAKT.md par. 3, issue #11). Koen kan inneholde filer fra
         // v0.29-v0.33, der klienten hadde timeout-capture men ikke skrev feltet
         // over ledningen; de radene skal forbli ubesvarte, ikke bli til «auto».
+        // Taggen serveren ikke kjenner ennå: hold elementet i køen. Å sende det
+        // ville gitt 422, og 422 er ikke `retryable` — donasjonen ville blitt
+        // kastet, og det er nettopp DISSE donasjonene den nye taggen finnes for
+        // (issue #19).
+        val tag = o.optString("tag", TAG_REJECTED)
+        if (tag !in WIRE_TAGS) {
+            Log.i(TAG, "Holder ${meta.name}: taggen «$tag» er ikke rullet ut ennå")
+            return Verdict.HOLD
+        }
+
         val trigger = o.optString("capture_trigger", "")
+        // Port-sammendraget sendes KUN når kø-fila har det, av samme grunn som
+        // `capture_trigger`: utelatt felt lagres som NULL og betyr «ikke
+        // oppgitt». Et tomt objekt ville sagt «ingen porter stoppet noe».
+        val gateSummary = o.optString("gate_summary", "")
         val fields = mapOf(
             "status_code" to o.optInt("status_code", BestefarCore.OK).toString(),
             "confidence" to o.optDouble("confidence", UNKNOWN_CONFIDENCE).toString(),
             "core_version" to o.optString("core_version", "ukjent"),
-            "tag" to o.optString("tag", "rejected"),
+            "tag" to tag,
             // Filnavnstammen er «{uuid}_{tag}» og altsaa LENGRE enn UUID-en.
             // Sendt som series_id ble den 49 tegn mot serverens VARCHAR(36),
             // og svaret var 500 - som er `retryable`, saa koeelementet ble
@@ -178,8 +271,9 @@ object Sync {
             "series_id" to seriesId(o, meta),
             "detected_scores" to (o.optJSONArray("detected") ?: JSONArray()).toString(),
             "ocr_scores" to (o.optJSONArray("ocr") ?: JSONArray()).toString(),
-        ) + if (trigger.isEmpty()) emptyMap()
-            else mapOf("capture_trigger" to trigger)
+        ) + (if (trigger.isEmpty()) emptyMap() else mapOf("capture_trigger" to trigger)
+        ) + (if (gateSummary.isEmpty()) emptyMap()
+             else mapOf("gate_summary" to gateSummary))
         val resp = Api.postMultipart(ctx, "/v1/failed-analyses", fields,
             fileField = "image", file = image, mime = "image/jpeg")
         return when {

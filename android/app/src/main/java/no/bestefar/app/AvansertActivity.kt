@@ -251,6 +251,10 @@ class AvansertActivity : AppCompatActivity() {
             updateQueueUi()
             Ui.toast(this, when {
                 o.skipped -> getString(R.string.upload_offline)
+                // Holdt tilbake med vilje (Sync.WIRE_TAGS): køen er ikke tom,
+                // men det er ikke nettet som stopper den. Uten denne grenen
+                // ville «Ingenting venter» vært svaret på en kø med elementer i.
+                o.tried == 0 && o.held > 0 -> getString(R.string.upload_held, o.held)
                 o.tried == 0 -> getString(R.string.upload_queue_empty)
                 o.failed > 0 -> getString(R.string.upload_partial, o.sent, o.failed)
                 o.dropped > 0 -> getString(R.string.upload_done_dropped, o.sent, o.dropped)

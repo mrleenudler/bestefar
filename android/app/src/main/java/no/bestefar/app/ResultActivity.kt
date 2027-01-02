@@ -1,6 +1,7 @@
 package no.bestefar.app
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -38,6 +39,21 @@ class ResultActivity : AppCompatActivity() {
         const val EXTRA_INTEGERS = "integers"
         const val EXTRA_RREL = "r_rel"
         const val EXTRA_THETA = "theta"
+        /**
+         * Treffpunktene i piksler, i det ROTERTE bildets koordinatsystem — de
+         * samme pikslene kjernen analyserte. [EXTRA_IMG_W]/[EXTRA_IMG_H] er
+         * maalene de gjelder for; bekreftelsesskjermen dekoder fotoet
+         * nedskalert og maa skalere dem ned i samme forhold.
+         */
+        const val EXTRA_XPX = "x_px"
+        const val EXTRA_YPX = "y_px"
+        const val EXTRA_IMG_W = "img_w"
+        const val EXTRA_IMG_H = "img_h"
+        /**
+         * Port-sammendraget for scanen som ledet hit (`gate_summary`,
+         * `backend/KONTRAKT.md` §3). Foelger donasjonen; vises aldri.
+         */
+        const val EXTRA_GATE_SUMMARY = "gate_summary"
         const val EXTRA_IMAGE_PATH = "image_path"
         /**
          * Rotasjonen (0/90/180/270) som goer [EXTRA_IMAGE_PATH] opprett. Fila
@@ -63,6 +79,13 @@ class ResultActivity : AppCompatActivity() {
          * RINGSTEG, og ett ringsteg = ett poeng, så 0,1 her = 0,1 poeng.
          */
         const val SAME_HIT_POINTS = 0.1
+
+        /**
+         * Lengste side paa fotoet i bekreftelsesskjermen. Originalen er
+         * 4080x3060; en full ARGB-bitmap av den er ~50 MB, og skjermen er
+         * mindre enn 1200 px uansett.
+         */
+        private const val MAX_PHOTO_PX = 1200
     }
 
     private lateinit var store: Store
@@ -96,6 +119,19 @@ class ResultActivity : AppCompatActivity() {
      */
     private var overDetected: Boolean? = null
 
+    /** Treffpunktene i bildepiksler + maalene de gjelder for. Se [EXTRA_XPX]. */
+    private var hitsPx: List<Pair<Double, Double>> = emptyList()
+    private var imgW = 0
+    private var imgH = 0
+    /** Se [EXTRA_GATE_SUMMARY]. Kun til donasjonen. */
+    private var gateSummary: String? = null
+    /**
+     * Brukerens valg paa bekreftelsesskjermen. Starter paa det brukeren
+     * allerede har sagt om bildedeling — er delingen av, er den av her ogsaa,
+     * og da er dette et eksplisitt ja for akkurat dette bildet.
+     */
+    private var sendToFail = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store.get(this)
@@ -108,6 +144,14 @@ class ResultActivity : AppCompatActivity() {
         timedOut = intent.getBooleanExtra(EXTRA_TIMED_OUT, false)
         galleryUri = intent.getStringExtra(EXTRA_GALLERY_URI)?.let { Uri.parse(it) }
         confidence = intent.getDoubleExtra(EXTRA_CONFIDENCE, 0.0)
+        gateSummary = intent.getStringExtra(EXTRA_GATE_SUMMARY)
+        imgW = intent.getIntExtra(EXTRA_IMG_W, 0)
+        imgH = intent.getIntExtra(EXTRA_IMG_H, 0)
+        val xs = intent.getDoubleArrayExtra(EXTRA_XPX)
+        val ys = intent.getDoubleArrayExtra(EXTRA_YPX)
+        if (xs != null && ys != null && xs.size == ys.size)
+            hitsPx = xs.indices.map { xs[it] to ys[it] }
+        sendToFail = store.shareDevImagesActive
 
         val status = intent.getIntExtra(EXTRA_STATUS, BestefarCore.ERROR_INTERNAL)
         if (status != BestefarCore.OK) {
@@ -299,7 +343,7 @@ class ResultActivity : AppCompatActivity() {
         val path = imagePath
         val bmp = if (path != null && File(path).exists())
             try { BitmapFactory.decodeFile(path) } catch (_: Exception) { null } else null
-        if (bmp == null) { render(); return }
+        if (bmp == null) { renderOrConfirm(); return }
 
         OcrVerifier.verify(bmp, imageRotation, r.shots.map { it.decimal }) { result ->
             when (result) {
@@ -307,12 +351,13 @@ class ResultActivity : AppCompatActivity() {
                     // Sømløs oppdatering til OCR-poengene (sortert mapping)
                     ocrScores = result.scores; ocrAgrees = true
                     applyScores(result.scores)
-                    if (store.shareDevImagesActive) queueDevImage(r, "ocr_match")
-                    render()
+                    if (store.shareDevImagesActive)
+                        queueDevImage(r, Sync.TAG_OCR_MATCH)
+                    renderOrConfirm()
                 }
                 is OcrVerifier.Result.Mismatch -> {
                     ocrScores = result.scores; ocrAgrees = false
-                    render()
+                    renderConfirm()
                 }
                 is OcrVerifier.Result.CountMismatch -> {
                     // Ulikt antall er ogsaa uenighet: poenglista til venstre og
@@ -320,11 +365,22 @@ class ResultActivity : AppCompatActivity() {
                     // avgjoer bare hva vi kan tilby aa gjoere med det.
                     ocrScores = result.scores; ocrAgrees = false
                     overDetected = result.overDetected
-                    render()
+                    renderConfirm()
                 }
-                OcrVerifier.Result.Inconclusive -> render()
+                OcrVerifier.Result.Inconclusive -> renderOrConfirm()
             }
         }
+    }
+
+    /**
+     * Et bilde tatt paa tidsgrensen skal ALDRI vises som en vanlig sum (T1a,
+     * feltrapporten 2026-12-29 §3). Gatingen nektet aa knipse i aatte sekunder,
+     * og det den nektet er nettopp «dette ser ikke ut som en skive jeg kan
+     * score» — 13:39:04 ga 6 treff og 52 poeng paa en skive apparatet selv viste
+     * som tom. At OCR tilfeldigvis er enig endrer ikke hvordan bildet ble til.
+     */
+    private fun renderOrConfirm() {
+        if (timedOut) renderConfirm() else render()
     }
 
     /**
@@ -361,10 +417,29 @@ class ResultActivity : AppCompatActivity() {
      * nettet tillater det — her skal ingenting kunne blokkere lagringsflyten.
      */
     private fun queueDevImage(r: SeriesRecord, tag: String) {
-        Sync.queue(this, r.id, tag, BestefarCore.OK, confidence,
+        Sync.queueAndSend(this, r.id, tag, BestefarCore.OK, confidence,
             detected = detectedScores.ifEmpty { r.shots.map { it.decimal } },
-            ocr = ocrScores, imagePath = imagePath, timedOut = timedOut)
-        Sync.flush(this)
+            ocr = ocrScores, imagePath = imagePath, timedOut = timedOut,
+            gateSummary = gateSummary) { fate -> toastFate(fate) }
+    }
+
+    /**
+     * Si hva som FAKTISK skjedde med bildet.
+     *
+     * «Lagt i kø. Sendes når du er på nett.» ble vist på wifi, rett etter at
+     * bildet var sendt (felttest 2026-12-29). Meldingen var skrevet før
+     * sendingen var forsøkt, og den kunne derfor bare gjette — den gjettet feil
+     * i det vanlige tilfellet.
+     *
+     * Toasten bruker app-konteksten med vilje: skjermen under er ofte i ferd
+     * med å lukkes når svaret kommer.
+     */
+    private fun toastFate(fate: Sync.Fate) {
+        Toast.makeText(applicationContext, when (fate) {
+            Sync.Fate.SENT -> R.string.upload_sent
+            Sync.Fate.QUEUED -> R.string.upload_queued
+            Sync.Fate.FAILED -> R.string.upload_failed
+        }, Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -377,43 +452,33 @@ class ResultActivity : AppCompatActivity() {
         content.addView(Ui.title(this, getString(R.string.app_name)))
         content.addView(Ui.body(this, getString(R.string.rescan_body)))
         content.addView(Ui.hint(this, getString(R.string.result_rejected, status)))
-        // Et avvist bilde er det mest verdifulle vi kan få til kalibrering av
-        // kjernen (§6). Knappen er et EKSPLISITT samtykke for akkurat dette
-        // bildet, uavhengig av den generelle bildedelings-innstillingen.
-        if (imagePath != null) {
-            // Egen ramme (musingsUI runde 12): borderless leste som brødtekst,
-            // og et avvist bilde er nettopp det vi helst vil at brukeren trykker
-            // på — da må det se ut som en knapp.
-            content.addView(MaterialButton(this, null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = getString(R.string.result_send_fail)
-                layoutParams = Ui.matchWrap(16, this@ResultActivity)
-                setOnClickListener {
-                    isEnabled = false
-                    Sync.queue(this@ResultActivity, Store.newId(), "rejected", status,
-                        confidence, detected = emptyList(), ocr = null,
-                        imagePath = imagePath, timedOut = timedOut)
-                    Toast.makeText(this@ResultActivity, R.string.upload_queued,
-                        Toast.LENGTH_SHORT).show()
-                    Sync.flush(this@ResultActivity)
-                }
-            })
-        }
+        // To valg, og bare to (eiers bestilling 2026-12-31). Et avvist bilde er
+        // det mest verdifulle vi kan faa til kalibrering av kjernen (§6), saa
+        // sendingen er den uthevede knappen — men den er et EKSPLISITT samtykke
+        // for akkurat dette bildet, uavhengig av den generelle
+        // bildedelings-innstillingen.
         val btnRow = Ui.row(this)
         btnRow.addView(MaterialButton(this, null,
             com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = getString(R.string.cancel)
+            text = getString(R.string.discard)
             setOnClickListener { finish() }
         })
         btnRow.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        btnRow.addView(MaterialButton(this).apply {
-            text = getString(R.string.rescan_scan)
-            minWidth = Ui.dp(this@ResultActivity, 120)
-            setOnClickListener {
-                startActivity(Intent(this@ResultActivity, CaptureActivity::class.java))
-                finish()
-            }
-        })
+        if (imagePath != null) {
+            btnRow.addView(MaterialButton(this).apply {
+                text = getString(R.string.result_send_fail)
+                setOnClickListener {
+                    isEnabled = false
+                    Sync.queueAndSend(this@ResultActivity, Store.newId(),
+                        Sync.TAG_REJECTED, status, confidence,
+                        detected = emptyList(), ocr = null, imagePath = imagePath,
+                        timedOut = timedOut, gateSummary = gateSummary) { fate ->
+                        toastFate(fate)
+                    }
+                    goHome()
+                }
+            })
+        }
         content.addView(btnRow, Ui.matchWrap(12, this))
     }
 
@@ -432,38 +497,27 @@ class ResultActivity : AppCompatActivity() {
             getString(R.string.too_many_hits_body, n, SeriesRecord.MAX_SHOTS)))
         content.addView(Ui.hint(this, getString(R.string.too_many_hits_hint)))
         val r = record
+        val btnRow = Ui.row(this)
+        btnRow.addView(MaterialButton(this, null,
+            com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.discard)
+            setOnClickListener { finish() }
+        })
+        btnRow.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (imagePath != null && r != null) {
-            content.addView(MaterialButton(this, null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            btnRow.addView(MaterialButton(this).apply {
                 text = getString(R.string.result_send_fail)
-                layoutParams = Ui.matchWrap(16, this@ResultActivity)
                 setOnClickListener {
                     isEnabled = false
                     // Taggen er `rejected` fordi serien BLE avvist, men
                     // status_code er OK: kjernen var fornoeyd, det var
                     // klienten som sa nei. De to feltene sammen skiller de to
                     // avvisningene fra hverandre (android/KONTRAKT.md par. 2).
-                    queueDevImage(r, "rejected")
-                    Toast.makeText(this@ResultActivity, R.string.upload_queued,
-                        Toast.LENGTH_SHORT).show()
+                    queueDevImage(r, Sync.TAG_REJECTED)
+                    goHome()
                 }
             })
         }
-        val btnRow = Ui.row(this)
-        btnRow.addView(MaterialButton(this, null,
-            com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = getString(R.string.result_discard)
-            setOnClickListener { finish() }
-        })
-        btnRow.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        btnRow.addView(MaterialButton(this).apply {
-            text = getString(R.string.rescan_scan)
-            minWidth = Ui.dp(this@ResultActivity, 120)
-            setOnClickListener {
-                startActivity(Intent(this@ResultActivity, CaptureActivity::class.java))
-                finish()
-            }
-        })
         content.addView(btnRow, Ui.matchWrap(12, this))
     }
 
@@ -526,31 +580,24 @@ class ResultActivity : AppCompatActivity() {
         // avstand/hjelpemiddel), sesong + totalt, oppdateres løpende (runde 8).
         addAvgBlock(r)
 
-        if (ocrScores != null && !ocrAgrees) {
-            // De to visningene bytter plass ved uenighet (musingsUI runde 10):
-            // OCR-poengene står øverst, de identifiserte treffene nederst.
-            content.addView(pointsColumn(getString(R.string.result_detected_label),
-                r.shots.map { it.decimal }.sorted(), 17f).apply {
-                gravity = Gravity.START
-                setPadding(0, Ui.dp(this@ResultActivity, 12), 0, 0)
-            })
-            renderOcrMismatch()
-        } else {
-            val btnRow = Ui.row(this)
-            btnRow.addView(MaterialButton(this, null,
-                com.google.android.material.R.attr.borderlessButtonStyle).apply {
-                text = getString(R.string.result_discard)
-                setOnClickListener { finish() }
-            })
-            btnRow.addView(android.widget.Space(this),
-                LinearLayout.LayoutParams(0, 1, 1f))
-            btnRow.addView(MaterialButton(this).apply {
-                text = getString(R.string.ok)
-                minWidth = Ui.dp(this@ResultActivity, 120)
-                setOnClickListener { saveAndFinish() }
-            })
-            content.addView(btnRow, Ui.matchWrap(12, this))
-        }
+        // Uenighet gaar ikke lenger hit: den har egen bekreftelsesskjerm
+        // ([renderConfirm]), der bildet og begge poenglistene staar side om
+        // side. Her er vi naar kjernen og skjermen er enige, eller naar OCR
+        // ikke hadde noen mening.
+        val btnRow = Ui.row(this)
+        btnRow.addView(MaterialButton(this, null,
+            com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.result_discard)
+            setOnClickListener { finish() }
+        })
+        btnRow.addView(android.widget.Space(this),
+            LinearLayout.LayoutParams(0, 1, 1f))
+        btnRow.addView(MaterialButton(this).apply {
+            text = getString(R.string.ok)
+            minWidth = Ui.dp(this@ResultActivity, 120)
+            setOnClickListener { saveAndFinish() }
+        })
+        content.addView(btnRow, Ui.matchWrap(12, this))
     }
 
     /**
@@ -609,53 +656,206 @@ class ResultActivity : AppCompatActivity() {
             samePos.map { it.sumDecimal }.average())))
     }
 
-    /** OCR uenig (> 0.2 eller ulikt antall): melding + forkast / lagre de leste. */
-    private fun renderOcrMismatch() {
-        val ocr = ocrScores ?: return
-        val n = record?.shots?.size ?: return
-        // Tre ulike ting kan ha gaatt galt, og brukeren kan ikke se forskjell
-        // paa dem uten aa faa det sagt.
-        content.addView(Ui.body(this, when (overDetected) {
-            null -> getString(R.string.ocr_mismatch)
-            true -> getString(R.string.ocr_over_detected, n, ocr.size)
-            false -> getString(R.string.ocr_hidden_hits, ocr.size, n)
-        }))
+    // ---------- Bekreftelsesskjermen (T1a + OCR-avvik, v0.38) ----------
+
+    /**
+     * «Kontroll av treffene nødvendig».
+     *
+     * **Hvorfor den finnes:** tidsgrensen fra v0.29 ble bygget som en
+     * MAALEORDNING — ta bildet likevel, så vi får vite om tersklene er for
+     * strenge — og den har siden skrevet summer i stillhet. Felttesten
+     * 2026-12-29 målte hva det koster: av ni tidsgrense-capturer på banen ga
+     * fire **feil sum vist som gyldig**, verst 6 treff og 52 poeng på en skive
+     * apparatet selv viste som tom. Måleverdien beholdes; det som forsvinner er
+     * at tallet ser ut som en vanlig sum.
+     *
+     * Skjermen viser **fotoet med treffene oppå**, ikke den abstrakte skiva.
+     * Det er den eneste visningen der brukeren kan se at et merke ligger på et
+     * hull som ikke finnes — en ring på en tom skive er åpenbar på fotoet og
+     * usynlig i en poengliste.
+     */
+    private fun renderConfirm() {
+        val r = record ?: return
+        content.removeAllViews()
+        content.addView(Ui.title(this, getString(R.string.confirm_title)))
+        content.addView(Ui.body(this, confirmReason(r)))
+
+        photoWithHits()?.let {
+            content.addView(it, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 260)).apply {
+                topMargin = Ui.dp(this@ResultActivity, 12)
+            })
+        }
+
+        // Appens poeng, og skjermens ved siden av naar OCR leste noe. To lister
+        // som staar sammen er det brukeren faktisk skal sammenligne.
+        val lists = Ui.row(this)
+        lists.addView(pointsColumn(getString(R.string.confirm_app_points),
+            r.shots.map { it.decimal }.sorted(), 17f))
+        ocrScores?.let {
+            lists.addView(android.widget.Space(this),
+                LinearLayout.LayoutParams(Ui.dp(this, 24), 1))
+            lists.addView(pointsColumn(getString(R.string.confirm_screen_points), it, 17f))
+        }
+        content.addView(lists, Ui.matchWrap(12, this))
+        content.addView(TextView(this).apply {
+            val shown = r.shots.map { it.decimal }
+            text = getString(R.string.result_points_prefix, shown.sum(),
+                shown.sumOf { floor(it).toInt().coerceIn(0, 10) })
+            textSize = 22f
+        })
+
+        // Valget om aa sende. Starter paa bildedelings-innstillingen: har
+        // brukeren allerede sagt ja til aa dele bilder, er den huket av; ellers
+        // er dette et eksplisitt ja for akkurat dette bildet.
+        content.addView(android.widget.CheckBox(this).apply {
+            text = getString(R.string.confirm_send_fail)
+            isChecked = sendToFail
+            setPadding(Ui.dp(this@ResultActivity, 4), Ui.dp(this@ResultActivity, 12),
+                0, Ui.dp(this@ResultActivity, 4))
+            setOnCheckedChangeListener { _, on -> sendToFail = on }
+        })
+        content.addView(Ui.hint(this, getString(R.string.confirm_send_fail_hint)))
+
         val btnRow = Ui.row(this)
         btnRow.addView(MaterialButton(this, null,
             com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = getString(R.string.ocr_discard)
-            setOnClickListener { maybeAskDonate { finish() } }
+            text = getString(R.string.discard)
+            setOnClickListener {
+                isEnabled = false
+                // Forkastet serie: taggen beskriver hva donasjonen VISER, og
+                // det er en uenighet eller en avvisning — ikke en bekreftelse.
+                finishWithOptionalSend(r,
+                    if (ocrScores != null) Sync.TAG_OCR_MISMATCH else Sync.TAG_REJECTED) {
+                    goHome()
+                }
+            }
         })
         btnRow.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
         btnRow.addView(MaterialButton(this).apply {
-            text = getString(R.string.ocr_save_screen)
+            text = getString(R.string.confirm_use_hits)
             setOnClickListener {
-                applyScores(ocr)
-                ocrAgrees = true
-                maybeAskDonate { saveAndFinish() }
+                isEnabled = false
+                // Egen tagg: «et menneske saa bildet og sa at tallene stemmer».
+                // Den finnes ikke paa serveren ennaa (issue #19), saa elementet
+                // blir staaende i koeen til den gjoer det - se Sync.WIRE_TAGS.
+                finishWithOptionalSend(r, Sync.TAG_USER_CONFIRMED) { saveAndFinish() }
             }
         })
-        content.addView(btnRow, Ui.matchWrap(12, this))
+        content.addView(btnRow, Ui.matchWrap(16, this))
     }
 
-    /** «Vi vil gjerne bruke dette bildet» — kun hvis dev-deling ikke er aktiv. */
-    private fun maybeAskDonate(after: () -> Unit) {
-        val r = record
-        if (store.shareDevImagesActive || r == null) {
-            if (store.shareDevImagesActive) r?.let { queueDevImage(it, "ocr_mismatch") }
-            after(); return
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.donate_title)
-            .setMessage(R.string.donate_body)
-            .setPositiveButton(R.string.donate_accept) { _, _ ->
-                store.shareDevImages = "ja"
-                queueDevImage(r, "ocr_mismatch")
-                after()
+    /** Hvorfor denne skjermen kom. To uavhengige grunner, begge kan gjelde. */
+    private fun confirmReason(r: SeriesRecord): String {
+        val parts = ArrayList<String>()
+        if (timedOut) parts.add(getString(R.string.confirm_reason_timeout))
+        val ocr = ocrScores
+        if (ocr != null && !ocrAgrees) parts.add(when (overDetected) {
+            null -> getString(R.string.ocr_mismatch)
+            true -> getString(R.string.ocr_over_detected, r.shots.size, ocr.size)
+            false -> getString(R.string.ocr_hidden_hits, ocr.size, r.shots.size)
+        })
+        return parts.joinToString("\n\n")
+    }
+
+    /**
+     * Send bildet hvis brukeren valgte det, og gaa videre uansett.
+     *
+     * **Sendingen blokkerer ikke utgangen.** Koeingen er et filskriv og tar
+     * ingen tid; selve opplastingen skjer i bakgrunnen, og svaret kommer som en
+     * melding. Paa en skytebane med daarlig dekning ville alternativet vaert en
+     * skjerm som staar laast mens noen venter paa at det blir deres tur.
+     */
+    private fun finishWithOptionalSend(r: SeriesRecord, tag: String, after: () -> Unit) {
+        if (!sendToFail) { after(); return }
+        // Valget her ER samtykket for dette bildet, uavhengig av den generelle
+        // delingsinnstillingen (samme regel som paa den avviste skjermen).
+        queueDevImage(r, tag)
+        after()
+    }
+
+    /**
+     * Tilbake til hovedskjermen. Eiers bestilling 2026-12-31: «naar brukeren
+     * klikker paa send bilde, gaar vi til hovedskjermen». Skjermen har gjort
+     * jobben sin i det bildet er sendt, og en skjerm som blir staaende igjen med
+     * knappene sine ser ut som om ingenting skjedde.
+     */
+    private fun goHome() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    /**
+     * Fotoet med treffene tegnet oppaa, eller null naar bildet ikke finnes.
+     *
+     * Dekodes NEDSKALERT: originalen er 6-7 MB og 4080x3060, og en full
+     * ARGB-bitmap av den er ~50 MB. Treffpunktene kommer i originalens
+     * koordinater og skaleres i samme forhold.
+     */
+    private fun photoWithHits(): android.widget.ImageView? {
+        val path = imagePath ?: return null
+        val src = File(path)
+        if (!src.exists() || imgW <= 0 || imgH <= 0) return null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > MAX_PHOTO_PX ||
+                   bounds.outHeight / sample > MAX_PHOTO_PX) sample *= 2
+            var bmp = BitmapFactory.decodeFile(path,
+                BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: return null
+            // Fila er kameraets originalbytes, altsaa i sensororientering.
+            if (imageRotation != 0) {
+                val m = android.graphics.Matrix().apply {
+                    postRotate(imageRotation.toFloat())
+                }
+                bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
             }
-            .setNegativeButton(R.string.donate_decline) { _, _ -> after() }
-            .setOnCancelListener { after() }
-            .show()
+            bmp = bmp.copy(Bitmap.Config.ARGB_8888, true) ?: return null
+            drawHits(bmp)
+            android.widget.ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                contentDescription = getString(R.string.confirm_photo_desc)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("BestefarResult", "kunne ikke tegne treff paa foto", e)
+            null
+        }
+    }
+
+    /** Ring rundt hvert treff, skalert fra analysebildets maal til [bmp]. */
+    private fun drawHits(bmp: Bitmap) {
+        if (hitsPx.isEmpty()) return
+        // Hver akse for seg. Dekodingen skalerer med et heltall (inSampleSize),
+        // saa de to forholdene er nesten like - men «nesten» i x og y er
+        // nettopp det som flytter et merke bort fra hullet sitt.
+        val scaleX = bmp.width.toDouble() / imgW
+        val scaleY = bmp.height.toDouble() / imgH
+        val canvas = android.graphics.Canvas(bmp)
+        val radius = (bmp.width * 0.018f).coerceAtLeast(6f)
+        // To streker: én moerk under og én lys over. Skiva er svart og skjermen
+        // rundt er lys, saa én enkelt farge ville forsvunnet paa den ene av dem.
+        val under = android.graphics.Paint().apply {
+            isAntiAlias = true
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = radius * 0.5f
+            color = 0xCC000000.toInt()
+        }
+        val over = android.graphics.Paint().apply {
+            isAntiAlias = true
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = radius * 0.25f
+            color = 0xFFFFEB3B.toInt()
+        }
+        hitsPx.forEach { (x, y) ->
+            val cx = (x * scaleX).toFloat()
+            val cy = (y * scaleY).toFloat()
+            canvas.drawCircle(cx, cy, radius, under)
+            canvas.drawCircle(cx, cy, radius, over)
+        }
     }
 
     private fun saveAndFinish() {

@@ -32,16 +32,17 @@ Håndheves i `Api.kt`. Konsekvensen for backend er at et *midlertidig* problem
 som svares med 400 fører til stilltiende datatap hos brukeren, og et *permanent*
 problem som svares med 500 gir en kø som aldri tømmes.
 
-## 2. Sidecar-format v2 — feilanalyse-innsending
+## 2. Sidecar-format v3 — feilanalyse-innsending
 
 Køen på disk er ett par `filesDir/dev_uploads/{seriesId}_{tag}.jpg|json` per
 innsending. JSON-en er **klientens eget filformat**, ikke skjemaet som går over
 ledningen:
 
 ```json
-{"v":2,"series_id":"<uuid>","tag":"ocr_match|ocr_mismatch|rejected",
+{"v":3,"series_id":"<uuid>","tag":"ocr_match|ocr_mismatch|rejected|user_confirmed",
  "status_code":0,"confidence":0.83,"core_version":"0.14",
- "detected":[10.4,9.8],"ocr":[10.4,9.9],"capture_trigger":"auto|timeout"}
+ "detected":[10.4,9.8],"ocr":[10.4,9.9],"capture_trigger":"auto|timeout",
+ "gate_summary":"{\"frames\":42,\"duration_ms\":7000,\"blocked\":{…}}"}
 ```
 
 **Seks felter går videre under samme navn, to skifter navn, og to sendes
@@ -58,14 +59,16 @@ ikke.** `Sync.kt` mot `POST /v1/failed-analyses`:
 | `ocr` | **`ocr_scores`** | mangler `ocr` i fila, sendes `[]` |
 | `v` | *— sendes ikke* | se under |
 | `capture_trigger` | `capture_trigger` | **utelates når køfila ikke har den** — se under |
+| `gate_summary` | `gate_summary` | **sendes som den TEKSTEN som står i fila**, ikke reserialisert — se under |
 | *(bildefila)* | `image` | `multipart/form-data`, `image/jpeg`, påkrevd |
 
 Feltnavnene i skjemaet eies av **`backend/KONTRAKT.md` §3**; tabellen her sier
 bare hva klienten legger i dem.
 
 **`v` er klientintern og krysser ikke grensa.** Den finnes fordi køen kan
-inneholde filer skrevet av en eldre app — formatet var v1 fram til v0.14, med
-bare `detected` + `tag` — men den leses ikke av noen, heller ikke av senderen.
+inneholde filer skrevet av en eldre app — formatet var v1 fram til v0.14 med
+bare `detected` + `tag`, v2 til og med v0.37, og v3 fra v0.38 (`gate_summary`) —
+men den leses ikke av noen, heller ikke av senderen.
 Toleransen for gamle filer ligger i at hvert felt hentes med en defaultverdi
 (`confidence` → `-1.0`, `core_version` → `"ukjent"`), ikke i et versjonsvalg.
 Skal serveren noen gang få vite hvilket format fila hadde, er det en **ny**
@@ -88,7 +91,46 @@ nøyaktig det datasettet ÅP-K1 skal måles på.
 timeout-capture kan ende som hvilken som helst av de tre taggene, og en enkelt
 `timeout`-verdi ville overskrevet OCR-utfallet. Backend landet på et eget felt.
 
-- **`tag` ∈ {`ocr_match`, `ocr_mismatch`, `rejected`}.**
+**`gate_summary` krysser grensa fra v0.38** (B-57, meldt som issue #20).
+Port-sammendraget for hele
+scanen: `frames`, `duration_ms` og `blocked` med én teller per del-port. Tre ting
+klienten garanterer om tallene, fordi serveren **validerer form og ikke
+sammenheng** og selv sier at de må leses med forbehold om hvordan klienten
+teller:
+
+- **Tellingen går fra scan-skjermen åpnes til bildet tas** (eiers bestilling
+  2026-12-31). Det er et annet vindu enn tidsgrensens, som armes ved første
+  gatede frame — `duration_ms` inkluderer altså kameraets oppstartstid, fordi
+  sammendraget beskriver hva brukeren stod og ventet på.
+- **`frames` teller alle frames som ble matet til kjernen, også de uten ROI.**
+  Portrett-frames droppes før `feed` og telles ikke. `blocked` teller derimot
+  **bare frames med ROI**: uten ROI returnerer `bf_autocapture_feed` tidlig, og
+  ingen port er kjørt. Summen av `blocked` kan derfor være mye lavere enn
+  `frames` uten at noe er galt.
+- **En frame som felles av flere porter telles i hver av dem**, så summen av
+  `blocked` kan også overstige `frames`. En avslått port (`min_ring_evidence = 0`
+  eller `block_edge_cut = 0`) **utelates helt** — `0` ville sagt «porten stoppet
+  ingenting», og det er en annen opplysning enn «porten var av».
+- **Bare de ti portnavnene serveren kjenner sendes** (issue #20). De sammensatte
+  dommene — `quality_ok`, `should_capture`, `roi_found` — er utelatt med vilje:
+  de er avledet av de ti, så en frame felt av `glare` ville blitt talt to ganger.
+  Trenger klienten en ellevte port, skal den rulles ut på serveren **først**; en
+  ukjent nøkkel inne i `blocked` gir 422 på hele donasjonen, bildet inkludert.
+
+Feltet sendes bare når køfila har det, av samme grunn som `capture_trigger`:
+utelatt lagres som NULL, og et tomt objekt ville påstått at ingen port stoppet
+noe. Teksten sendes **uendret** fra fila — en reserialisering ville endret
+nøkkelrekkefølgen, og 2 KB-grensen måles på råteksten.
+
+- **`tag` ∈ {`ocr_match`, `ocr_mismatch`, `rejected`, `user_confirmed`}.**
+- **`user_confirmed` (v0.38) skrives i fila, men sendes ikke ennå.** Brukeren så
+  bildet på bekreftelsesskjermen og godtok treffene (T1a). **Serverens enum
+  kjenner den ikke før issue #19 er levert**, og en ukjent verdi gir 422 som ikke
+  er `retryable` — altså kastet donasjon. Klienten holder derfor disse
+  køelementene tilbake (`Sync.WIRE_TAGS`) i stedet for å sende dem for tidlig.
+  De blir liggende i køen, telles i «venter på å bli sendt», og går ut den dagen
+  flagget utvides. Server først, klient etterpå — samme rekkefølge og samme grunn
+  som for `capture_trigger`.
 - **`ocr_mismatch` dekker to ulike avvik, og lengdene skiller dem.** Fram til
   v0.26 hadde `detected` og `ocr` alltid like mange elementer, og taggen betydde
   bare at *verdiene* spriket. Fra v0.27 sendes også antalls-avvik, fordi de er

@@ -86,6 +86,26 @@ class CaptureActivity : AppCompatActivity() {
     private var probeLog: ProbeLog? = null
     private var gates: GateBadges? = null
 
+    /**
+     * Port-sammendraget som foelger donasjonen (`gate_summary`, B-57). Telles
+     * ALLTID, ikke bare i testmodus: den som donerer et mislykket scan er sjelden
+     * den samme som har skrudd paa utviklerverktoey, og uten tellingen er «hvilken
+     * port stoppet dette» ubesvarlig for alle andre enn eieren av telefonen.
+     */
+    private lateinit var gateSummary: GateSummary
+
+    /** Teksten paa skjermen — se [CaptureHint] for de tre reglene. */
+    private lateinit var hint: CaptureHint
+    private var shownHint = CaptureHint.Text.NONE
+
+    /**
+     * Naar scan-skjermen aapnet. Nullpunktet for BAADE stillheten de foerste
+     * sekundene og `duration_ms` i port-sammendraget (eiers bestilling: tellingen
+     * gaar fra skjermen aapnes til bildet tas). Monoton klokke — `currentTimeMillis`
+     * kan gaa bakover mens brukeren staar paa standplass.
+     */
+    private var screenOpenedMs = 0L
+
     /** Tidsgrensen bor paa hovedtraaden; onFrame kjoerer paa analysetraaden. */
     private val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
     /**
@@ -128,13 +148,19 @@ class CaptureActivity : AppCompatActivity() {
         setContentView(R.layout.activity_capture)
         statusText = findViewById(R.id.statusText)
         scanFrame = findViewById(R.id.scanFrame)
-        statusText.text = getString(R.string.status_compose)
+        // Tom til aa begynne med: de foerste sekundene staar skjermen stille
+        // (CaptureHint). En instruks foer kameraet har stilt fokus beskriver
+        // kameraet og ikke skiva.
+        statusText.text = ""
+        screenOpenedMs = android.os.SystemClock.elapsedRealtime()
+        hint = CaptureHint(screenOpenedMs)
 
         // Tersklene foerst: BAADE kjernens tilstandsmaskin og merkene maa bruke
         // de SAMME verdiene. Leste merkene sine egne, ville de kunne vise
         // «skarp 120 >= 40 OK» mens kjernen gatet paa noe annet.
         params = Tuning.effective(this)
         autoCapture = BestefarCore.AutoCapture(params)
+        gateSummary = GateSummary(params, screenOpenedMs)
         testMode = DevTools.ENABLED && Store.get(this).testMode
         if (testMode) {
             gates = GateBadges(this, findViewById(R.id.gatePanel), params)
@@ -228,6 +254,23 @@ class CaptureActivity : AppCompatActivity() {
         // interessante av dem alle.
         probeLog?.row(probe, frameW, frameH, System.currentTimeMillis())
         gates?.let { g -> runOnUiThread { g.update(probe, probeLog?.rowCount() ?: 0L) } }
+        gateSummary.add(probe)
+
+        // Teksten regnes her, paa analysetraaden, men sendes til UI-traaden
+        // KUN naar den faktisk endrer seg. Fram til v0.38 ble den satt paa nytt
+        // per frame, altsaa tretti ganger i sekundet.
+        val wanted = hint.update(probe, android.os.SystemClock.elapsedRealtime())
+        if (wanted != shownHint) {
+            shownHint = wanted
+            runOnUiThread {
+                // «Klar!»-UI eier skjermen fra capturen starter.
+                if (!capturing.get()) statusText.text = when (wanted) {
+                    CaptureHint.Text.NONE -> ""
+                    CaptureHint.Text.COMPOSE -> getString(R.string.status_compose)
+                    CaptureHint.Text.GLARE -> getString(R.string.status_glare)
+                }
+            }
+        }
 
         // Capture-first (felttest skytebanen 2026-07): bildet tas STILLE i det
         // oeyeblikket kriteriene er oppfylt; deretter spilles brukervennlig UI
@@ -236,32 +279,6 @@ class CaptureActivity : AppCompatActivity() {
             timeoutHandler.removeCallbacks(timeoutRunnable)
             takeStillAndAnalyze()
             runOnUiThread { showReadyThenFlash() }
-            return
-        }
-
-        runOnUiThread {
-            if (capturing.get()) return@runOnUiThread   // «Klar!»-UI eier skjermen
-            // Én rolig hovedinstruks; kun reelle kvalitetsblokkere (gjenskinn,
-            // kutt, lys/fokus) faar egne hint. Ingen groenn ramme foer bildet
-            // er tatt.
-            //
-            // edge_cut staar FOER status_quality, ikke etter: porten inngaar i
-            // quality_ok, saa uten en egen gren ville en avkuttet skive blitt
-            // meldt som «hold kamera naermere» - stikk motsatt av det som maa
-            // til, og brukeren ville gaatt naermere helt til capturen aldri
-            // kom (eiers merknad paa issue #16, staar i to runder).
-            //
-            // Hintet krever at porten er PAA: er block_edge_cut slaatt av i
-            // tersklene, blokkerer ikke kuttet noe, og et hint om aa rygge
-            // ville sendt brukeren bort fra skiva uten grunn.
-            statusText.text = when {
-                probe.roiFound && !probe.glareOk -> getString(R.string.status_glare)
-                probe.roiFound && probe.edgeCut && params.blockEdgeCut >= 0.5 ->
-                    getString(R.string.status_cut)
-                probe.roiFound && probe.sizeOk && !probe.qualityOk ->
-                    getString(R.string.status_quality)
-                else -> getString(R.string.status_compose)
-            }
         }
     }
 
@@ -405,6 +422,25 @@ class CaptureActivity : AppCompatActivity() {
                               result.hits.map { it.rRel }.toDoubleArray())
                     .putExtra(ResultActivity.EXTRA_THETA,
                               result.hits.map { it.theta }.toDoubleArray())
+                    // Treffpunktene i PIKSLER, i det roterte bildets
+                    // koordinatsystem — altsaa de samme pikslene kjernen saa.
+                    // Bekreftelsesskjermen tegner dem oppaa fotoet, og da er
+                    // r_rel/theta ubrukelige: de er relative til skiva, ikke
+                    // til bildet.
+                    .putExtra(ResultActivity.EXTRA_XPX,
+                              result.hits.map { it.xPx }.toDoubleArray())
+                    .putExtra(ResultActivity.EXTRA_YPX,
+                              result.hits.map { it.yPx }.toDoubleArray())
+                    // Maalene paa bildet kjernen analyserte. ResultActivity
+                    // dekoder det samme fotoet NEDSKALERT (6-7 MB i minnet er
+                    // ikke en visning), saa uten disse to kan ikke treffene
+                    // skaleres riktig oppaa.
+                    .putExtra(ResultActivity.EXTRA_IMG_W, bmp.width)
+                    .putExtra(ResultActivity.EXTRA_IMG_H, bmp.height)
+                    // Port-sammendraget for HELE scanen, fra skjermen aapnet
+                    // til dette bildet ble tatt (backend/KONTRAKT.md par. 3).
+                    .putExtra(ResultActivity.EXTRA_GATE_SUMMARY,
+                              gateSummary.toJson(android.os.SystemClock.elapsedRealtime()))
                     .putExtra(ResultActivity.EXTRA_IMAGE_PATH, cacheImg.absolutePath)
                     // Utloest av tidsgrensen, ikke av gatingen. Foelger med for
                     // aa merke donasjonen; paavirker ingenting i visningen.

@@ -19,12 +19,11 @@
 
     <!-- Capture. Felttest skytebanen (musings 2026-07): én rolig instruks
          i stedet for kriterie-kaskade; «Klar!» vises ETTER at bildet er tatt. -->
-    <string name="status_compose">Beveg telefonen slik at skjermen passer i rammen.</string>
-    <string name="status_quality">Hold kamera nærmere / bedre lys</string>
+    <!-- v0.38: to tekster, ikke fem. Den faste instruksen dekker også avkuttet
+         og for liten skive; gjenskinn er det ene unntaket, fordi rådet der er
+         et annet. Reglene for når de byttes står i CaptureHint. -->
+    <string name="status_compose">La skjermen fylle rammen, og hold stille.</string>
     <string name="status_glare">Gjenskinn på skjermen — prøv en annen vinkel</string>
-    <!-- Kutt-porten (edge_cut). Eget hint fordi rådet er det motsatte av
-         status_quality: her skal brukeren bort fra skiva, ikke nærmere. -->
-    <string name="status_cut">Rygg litt — hele skiva må inn i bildet</string>
     <string name="status_ready">Klar!</string>
 
     <!-- Resultatkort -->
@@ -32,7 +31,7 @@
     <string name="result_sum">Sum: %1$.1f (%2$d)</string>
     <string name="result_confidence">Konfidens: %1$.2f</string>
     <string name="result_rejected">Analysen ble avvist (kode %1$d).\nPrøv igjen med bedre lys/vinkel.</string>
-    <string name="result_send_fail">Send bildet til feilanalyse</string>
+    <string name="result_send_fail">Send til feilanalyse</string>
     <string name="result_long_term">Langsiktig (%1$s, %2$d m): snitt %3$.1f ± %4$.1f over %5$d serier</string>
     <string name="result_long_term_none">Første serie i denne stillingen på denne avstanden.</string>
     <string name="result_click">Klikk-forslag: %1$s</string>
@@ -247,7 +246,13 @@
     <string name="message_offline_email">Fikk ikke kontakt. Åpner e-post i stedet.</string>
 
     <!-- Opplastingskø (backend_spec §6) -->
+    <!-- Tre utfall, tre meldinger (v0.38). «Lagt i kø» ble vist på wifi rett
+         etter en vellykket sending, fordi teksten var skrevet før sendingen var
+         forsøkt. Nå sier den hva som faktisk skjedde med bildet. -->
     <string name="upload_queued">Lagt i kø. Sendes når du er på nett.</string>
+    <string name="upload_sent">Sendt til feilanalyse. Takk!</string>
+    <string name="upload_failed">Bildet kunne ikke sendes.</string>
+    <string name="upload_held">%1$d venter på en oppdatering av tjeneren før de kan sendes.</string>
     <string name="upload_send_now">Send bilder til feilanalyse nå</string>
     <string name="upload_sending">Sender …</string>
     <string name="upload_queue_empty">Ingenting venter på å bli sendt.</string>
@@ -323,20 +328,30 @@
     <string name="donate_decline">Avvis</string>
 
     <!-- OCR-finpussing (tekst oppdatert i musingsUI runde 10) -->
-    <string name="ocr_mismatch">Appen klarte ikke å se poengene riktig.\nVil du lagre serien likevel?</string>
-    <string name="ocr_discard">Forkast</string>
-    <string name="ocr_save_screen">Lagre leste poeng</string>
+    <string name="ocr_mismatch">Appen og skjermen leser ikke de samme poengene.</string>
+    <!-- Felles «nei takk» på de tre skjermene der noe skal kontrolleres.
+         «Ikke lagre» (result_discard) hører til det vanlige resultatkortet. -->
+    <string name="discard">Forkast</string>
 
     <!-- Ulikt ANTALL treff og poeng (runde 14). To retninger, to feil. -->
-    <string name="ocr_over_detected">Appen fant %1$d treff, men skjermen viser %2$d poeng.\nDa har appen sett merker som ikke er skudd — gjerne doble merker eller uskarphet fra kamerabevegelse.\nLagrer du de leste poengene, blir de overtallige treffene fjernet.</string>
-    <string name="ocr_hidden_hits">Skjermen viser %1$d poeng, men appen fant bare %2$d treff.\nDa ligger trolig to skudd i samme hull. Lagrer du de leste poengene, blir summen riktig — men det skjulte skuddet får ingen markering på skiva.</string>
+    <string name="ocr_over_detected">Appen fant %1$d treff, men skjermen viser %2$d poeng.\nDa har appen sett merker som ikke er skudd — gjerne doble merker eller uskarphet fra kamerabevegelse.</string>
+    <string name="ocr_hidden_hits">Skjermen viser %1$d poeng, men appen fant bare %2$d treff.\nDa ligger trolig to skudd i samme hull.</string>
     <string name="too_many_hits_body">Appen fant %1$d treff. En serie er høyst %2$d skudd, så minst ett av merkene er ikke et skudd.</string>
     <string name="too_many_hits_hint">Poengene fra skjermen kunne ikke leses denne gangen, så appen har ingen fasit å rette seg etter. Scan på ny — gjerne med skarpere bilde og roligere hånd.</string>
 
     <!-- musingsUI runde 10 -->
-    <string name="result_detected_label">Identifiserte treff:</string>
     <string name="rescan_body">Bildet ble ikke korrekt analysert. Scan bildet på ny.</string>
-    <string name="rescan_scan">Scan på ny</string>
+
+    <!-- Bekreftelsesskjermen (T1a + OCR-avvik, v0.38). Vises når bildet ble
+         tatt på tidsgrensen, eller når appen og skjermen er uenige. -->
+    <string name="confirm_title">Kontroll av treffene nødvendig</string>
+    <string name="confirm_reason_timeout">Appen klarte ikke å låse på skiva, så bildet ble tatt på tid. Sammenlign treffene med apparatet før du bruker dem.</string>
+    <string name="confirm_app_points">Appens poeng</string>
+    <string name="confirm_screen_points">Skjermens poeng</string>
+    <string name="confirm_use_hits">Bruk treffene</string>
+    <string name="confirm_send_fail">Send bildet til feilanalyse</string>
+    <string name="confirm_send_fail_hint">Bildet hjelper oss å rette opp i akkurat denne typen feil. Det inneholder ingenting om deg.</string>
+    <string name="confirm_photo_desc">Bildet av skiva med treffene appen fant markert</string>
     <string name="gallery_save_ask">Ønsker du at skjermbildene skal lagres i bildearkivet ditt?</string>
     <string name="gallery_save_info">Du kan endre dette valget i «Avanserte innstillinger»</string>
     <string name="save_scans_gallery">Lagre scannede bilder i bildearkivet</string>

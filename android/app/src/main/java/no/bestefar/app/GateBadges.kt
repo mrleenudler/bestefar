@@ -82,16 +82,24 @@ class GateBadges(
             })
         }
 
+        /**
+         * Verdikten hentes fra [Gates], aldri regnet paa nytt her: fra v0.38
+         * teller [GateSummary] de samme portene til donasjonen, og to
+         * implementasjoner ville latt et merke og et tall i feilanalysen
+         * fortelle ulike historier om samme frame.
+         */
+        fun state(g: Gates.Gate) =
+            if (!seen) State.UNKNOWN
+            else if (Gates.pass(g, probe, p)) State.PASS else State.FAIL
+
         /** Maalt verdi mot «minst»-terskel. */
-        fun atLeast(label: String, v: Double, min: Double, dec: Int) {
-            badge(label, if (seen) num(v, dec) else "-", ">=" + num(min, dec),
-                if (!seen) State.UNKNOWN else if (v >= min) State.PASS else State.FAIL)
+        fun atLeast(label: String, g: Gates.Gate, v: Double, min: Double, dec: Int) {
+            badge(label, if (seen) num(v, dec) else "-", ">=" + num(min, dec), state(g))
         }
 
         /** Maalt verdi mot «hoeyst»-terskel. */
-        fun atMost(label: String, v: Double, max: Double, dec: Int) {
-            badge(label, if (seen) num(v, dec) else "-", "<=" + num(max, dec),
-                if (!seen) State.UNKNOWN else if (v <= max) State.PASS else State.FAIL)
+        fun atMost(label: String, g: Gates.Gate, v: Double, max: Double, dec: Int) {
+            badge(label, if (seen) num(v, dec) else "-", "<=" + num(max, dec), state(g))
         }
 
         /** Ferdig dom fra kjernen; ingen terskel aa vise. */
@@ -102,30 +110,36 @@ class GateBadges(
 
         badge(s(R.string.gate_roi), "", if (probe.roiFound) "OK" else "NEI",
             if (probe.roiFound) State.PASS else State.FAIL)
-        atLeast(s(R.string.gate_sharpness), probe.sharpness, p.minSharpness, 0)
-        atMost(s(R.string.gate_clip_lo), probe.clipLoFrac, p.maxClipLoFrac, 3)
-        atMost(s(R.string.gate_clip_hi), probe.clipHiFrac, p.maxClipHiFrac, 3)
-        atLeast(s(R.string.gate_coverage), probe.coverage, p.minCoverage, 2)
+        atLeast(s(R.string.gate_sharpness), Gates.Gate.SHARPNESS,
+            probe.sharpness, p.minSharpness, 0)
+        atMost(s(R.string.gate_clip_lo), Gates.Gate.CLIP_LO,
+            probe.clipLoFrac, p.maxClipLoFrac, 3)
+        atMost(s(R.string.gate_clip_hi), Gates.Gate.CLIP_HI,
+            probe.clipHiFrac, p.maxClipHiFrac, 3)
+        atLeast(s(R.string.gate_coverage), Gates.Gate.COVERAGE,
+            probe.coverage, p.minCoverage, 2)
         // Kutt-porten: groent naar den SLIPPER GJENNOM. Er porten slaatt av
         // (block_edge_cut = 0), staar det «av» — da kan en kuttet skive trigge,
         // og merket skal ikke se ut som om den ble kontrollert.
-        if (p.blockEdgeCut < 0.5)
+        if (!Gates.enabled(Gates.Gate.EDGE_CUT, p))
             badge(s(R.string.gate_edge_cut), if (seen && probe.edgeCut) "!" else "",
                 s(R.string.gate_off), State.UNKNOWN)
         else
             verdict(s(R.string.gate_edge_cut), !probe.edgeCut)
-        atLeast(s(R.string.gate_screen), probe.screenWidthFrac,
-            p.minScreenWidthFrac, 2)
-        atLeast(s(R.string.gate_bull), probe.bullWidthFrac, p.minBullWidthFrac, 3)
-        atMost(s(R.string.gate_glare), probe.glareFrac, p.maxGlareFrac, 3)
+        atLeast(s(R.string.gate_screen), Gates.Gate.SCREEN_WIDTH,
+            probe.screenWidthFrac, p.minScreenWidthFrac, 2)
+        atLeast(s(R.string.gate_bull), Gates.Gate.BULL_WIDTH,
+            probe.bullWidthFrac, p.minBullWidthFrac, 3)
+        atMost(s(R.string.gate_glare), Gates.Gate.GLARE,
+            probe.glareFrac, p.maxGlareFrac, 3)
         // Innholdsporten (kjerne 1.1.0, issue #16). min_ring_evidence = 0 slaar
         // den av — og da er «ring 0 >= 0 OK» misvisende, saa den merkes «av».
-        if (p.minRingEvidence <= 0.0)
+        if (!Gates.enabled(Gates.Gate.RING_EVIDENCE, p))
             badge(s(R.string.gate_content), if (seen) num(probe.ringEvidence, 0) else "-",
                 s(R.string.gate_off), State.UNKNOWN)
         else
-            atLeast(s(R.string.gate_content), probe.ringEvidence,
-                p.minRingEvidence, 0)
+            atLeast(s(R.string.gate_content), Gates.Gate.RING_EVIDENCE,
+                probe.ringEvidence, p.minRingEvidence, 0)
         verdict(s(R.string.gate_quality), probe.qualityOk)
         verdict(s(R.string.gate_stable), probe.stable)
         verdict(s(R.string.gate_capture), probe.shouldCapture)

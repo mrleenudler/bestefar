@@ -45,11 +45,12 @@ flowchart TD
     S --> H
     N --> H
     H --> I{"Stabil OG kvalitet i<br/>alle 6 frames?"}
-    I -->|"nei"| T2["Statushint:<br/>gjenskinn · lys/fokus"]
+    I -->|"nei"| T2["CaptureHint · klientside<br/>ingen tekst før 2 s · minst 1 s per tekst<br/>«La skjermen fylle rammen, og hold stille.»<br/>gjenskinnstekst ved flertall siste sekund"]
     I -->|"ja"| J["should_capture = 1"]
     J --> K["takeStillAndAnalyze<br/>bildet tas STILLE"]
     K --> L["Grønn ramme + «Klar!» 0,4 s<br/>→ hvit blits"]
     K --> M["→ analyse, se 1b"]
+    F -.->|"teller per port"| GS["GateSummary · klientside<br/>gate_summary i donasjonen<br/>fra skjermen åpnes til bildet tas"]
     A -.->|"første frame armer"| TO["Tidsgrense 8 s<br/>CaptureActivity · klientside"]
     TO -->|"gatingen har ikke utløst"| K
 ```
@@ -82,7 +83,13 @@ gamle flyten glødet grønt *før* capture, og ett dårlig frame nullstilte vind
 capture uten `should_capture` går til nøyaktig samme analyse uten å røre
 tilstandsmaskinen i `autocapture.cpp`. Utløser ikke gatingen innen 8 sekunder
 fra første gatede frame, tas gjeldende ramme likevel. Brukeren ser ingen
-nedtelling og ingen forskjell: samme grønne ramme, samme blits.
+nedtelling *under* capturen: samme grønne ramme, samme blits.
+
+**Forskjellen kommer etterpå, fra v0.38.** Et tidsgrense-bilde går aldri rett til
+et vanlig resultatkort — det går til «Kontroll av treffene nødvendig» (§2), der
+tallene står ved siden av fotoet og må bekreftes. Felttesten 2026-12-29 målte
+hvorfor: av ni tidsgrense-capturer på banen ga fire feil sum vist som gyldig,
+verst 6 treff og 52 poeng på en skive apparatet selv viste som tom.
 
 Grunnen er at de to utfallene «gatingen slapp aldri noe gjennom» og «kjernen
 kjørte og feilet» så helt like ut — begge ga *ingenting*. Lykkes analysen etter
@@ -103,6 +110,12 @@ det rører tilstandsmaskinen — klienten sender tersklene inn i
 `bf_autocapture_create`, som alltid har tatt imot dem. Hensikten er
 ÅP-K1-kalibreringen: uten måltallene er «hvilken gate stoppet?» ikke mulig å
 svare på i felt.
+
+**Fra v0.38 følger det samme spørsmålet donasjonen**, uten testmodus og uten
+utviklerverktøy: `gate_summary` teller hvor mange frames hver av de ti
+del-portene stoppet, fra scan-skjermen åpnes til bildet tas
+(`backend/KONTRAKT.md` §3). Testmodus gir måletallene for én telefon i felt;
+sammendraget gir fordelingen over alle som donerer.
 
 ### 1b. Analyse — `core/src/analyze.cpp`
 
@@ -205,7 +218,7 @@ flowchart TD
         ANA --> SIDE["JSON-sidecar i app-mappen"]
         SIDE --> RES["Resultatkort · ResultActivity"]
         RES --> ST{"status"}
-        ST -->|"avvist"| RSC["«Bildet ble ikke korrekt analysert.<br/>Scan bildet på ny.»<br/>Avbryt · Scan på ny<br/>+ ⌷ Send bildet til feilanalyse"]
+        ST -->|"avvist"| RSC["«Bildet ble ikke korrekt analysert.<br/>Scan bildet på ny.»<br/>Forkast · Send til feilanalyse<br/>sending → hovedskjermen"]
         ST -->|"OK"| GAL{"Første scan?"}
         GAL -->|"ja"| GALQ["«Ønsker du at skjermbildene skal<br/>lagres i bildearkivet ditt?»<br/>Nei · Alle · De beste<br/>→ 🎛 «Kan endres i Avanserte innstillinger»"]
         GAL -->|"nei"| POS
@@ -214,19 +227,17 @@ flowchart TD
         SI -->|"ja"| SIQ["«Er dette innskyting?»<br/>kan forkaste serien"]
         SI -->|"nei"| OCR
         SIQ --> OCR["OcrVerifier · ML Kit<br/>leser apparatets poengliste"]
-        OCR -->|"Match ≤ 0,2"| P1["OCR-poeng i SKJERMREKKEFØLGE"]
-        OCR -->|"Inconclusive"| MAX{"Flere enn 10<br/>detekterte treff?"}
-        MAX -->|"nei"| P2["Detekterte poeng, stigende"]
-        MAX -->|"ja"| TMH["«Appen fant N treff.<br/>En serie er høyst 10 skudd»<br/>Forkast · Scan på ny<br/>+ ⌷ Send bildet til feilanalyse<br/>serien kan ikke lagres"]
-        OCR -->|"Mismatch > 0,2"| P3["OCR øverst · «Identifiserte treff» nederst<br/>Forkast · Lagre leste poeng"]
-        OCR -->|"CountMismatch<br/>flere detekterte enn OCR-poeng"| P4["Over-deteksjon forklart<br/>Lagre leste poeng = overtallige treff fjernes"]
-        OCR -->|"CountMismatch<br/>færre detekterte enn OCR-poeng"| P5["Skjulte treff forklart<br/>Lagre leste poeng = skuddet lagres<br/>uten posisjon, uten merke på skiva"]
+        OCR -->|"Match ≤ 0,2"| TID
+        OCR -->|"Inconclusive<br/>fant ingen nummerert poengliste,<br/>eller SUM-kontrollen feilet"| MAX{"Flere enn 10<br/>detekterte treff?"}
+        MAX -->|"nei"| TID
+        MAX -->|"ja"| TMH["«Appen fant N treff.<br/>En serie er høyst 10 skudd»<br/>Forkast · Send til feilanalyse<br/>serien kan ikke lagres"]
+        OCR -->|"Mismatch > 0,2<br/>eller CountMismatch"| KONF
+        TID{"Bildet tatt på<br/>tidsgrensen?"}
+        TID -->|"nei"| P1["Poenglista:<br/>OCR i skjermrekkefølge, ellers<br/>detekterte stigende<br/>Ikke lagre · OK"]
+        TID -->|"ja"| KONF["«Kontroll av treffene nødvendig»<br/>fotoet med treffene oppå<br/>appens poeng · skjermens poeng<br/>⌷ Send bildet til feilanalyse<br/>Forkast · Bruk treffene"]
         SAVE{"Lagre"}
         P1 --> SAVE
-        P2 --> SAVE
-        P3 --> SAVE
-        P4 --> SAVE
-        P5 --> SAVE
+        KONF -->|"Bruk treffene<br/>tagg user_confirmed"| SAVE
         SAVE --> DUP{"Lik forrige serie?<br/>poeng < 0,05 OG treffpunkter ≤ 0,1 p"}
         DUP -->|"ja"| DUPQ["«Lik forrige serie»<br/>lagre likevel?"]
         DUP -->|"nei"| STORE
@@ -236,8 +247,9 @@ flowchart TD
     end
 
     HOME --> SCAN
-    RSC --> SCAN
-    TMH --> SCAN
+    RSC --> HOME
+    TMH --> HOME
+    KONF -->|"Forkast"| HOME
     JM -->|"nei"| HOME
     JMD --> HOME
 

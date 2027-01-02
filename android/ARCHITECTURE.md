@@ -231,3 +231,87 @@ ingen har rørt følger kjernen ved neste versjon.
 Den nye `BfAutoCaptureParams` fylles fra `bf_autocapture_default_params` *før*
 klientens verdier legges over, så en parameter kjernen legger til og klienten
 ennå ikke kjenner, arver sin default i stedet for å stå uinitialisert.
+
+### Portene regnes ett sted (v0.38)
+
+`Gates.kt` eier de ti del-portene. Fra v0.38 leses de samme dommene to steder —
+av merkene på skjermen (`GateBadges`) og av `GateSummary`, som teller dem til
+donasjonen — og to implementasjoner ville drevet fra hverandre uten at noe sa
+fra. Da ville et merke og et tall i feilanalysen fortalt ulike historier om
+samme frame, og begge sett ut som fasit.
+
+Kjernen leverer ferdige dommer for noen av portene (`glare_ok`, `content_ok`,
+`stable`) og rå måleverdier for resten. De som regnes i klienten, regnes mot
+**de samme tersklene kjernen fikk** (`Tuning.effective`). `size_ok` er delt i to,
+fordi skjermbredde og bullbredde er to ulike porter i tellingen.
+
+Tellekonvensjonen — hva `frames` og `blocked` betyr, og hvorfor en avslått port
+utelates — står i `android/KONTRAKT.md` §2, fordi det er backend som leser
+tallene.
+
+### Teksten på scan-skjermen er en tilstandsmaskin (v0.38)
+
+`CaptureHint.kt`. Fram til v0.37 ble statusteksten regnet ut på nytt for hver
+frame i en `when`-kjede med fire utfall, og den kunne derfor bytte tretti ganger
+i sekundet. Feltmaterialet fra 2026-12-29 viser at den gjorde det: de 32 loggene
+gir **233 tekstbytter** med v0.37-regelen, mot **12** med den nye. Mekanismen er
+ÅP-K7 — gjenskinnsmålet svinger over og under terskelen flere ganger per scan —
+og en instruks brukeren ikke rekker å lese er ikke en instruks.
+
+Tre regler, og alle tre handler om ro: ingen tekst de første 2 sekundene (kameraet
+stiller fokus og eksponering, og måleverdiene derfra beskriver kameraet, ikke
+skiva), bare to mulige tekster, og minst 1 sekund før en tekst kan byttes ut.
+
+**Bare to tekster.** Den faste instruksen dekker også avkuttet skive og for liten
+skive — «la skjermen fylle rammen» er svaret på begge. Gjenskinn er det ene
+unntaket, fordi rådet der er det motsatte: brukeren skal bytte vinkel, ikke flytte
+seg nærmere. Gjenskinnsteksten krever et **flertall** av framene i siste sekund,
+ikke et øyeblikk, nettopp fordi målet oscillerer.
+
+Det som forsvant med dette var `status_quality` («hold kamera nærmere / bedre
+lys») og `status_cut` («rygg litt»), sistnevnte bygget tidligere i samme versjon.
+Begge sa noe sant om en enkelt frame; ingen av dem var rolige nok til å stå på en
+skjerm brukeren sikter over.
+
+### Tidsgrense-resultatet vises som usikkert (T1a, v0.38)
+
+Tidsgrensen fra v0.29 ble bygget som en **måleordning** — ta bildet likevel, så
+vi får vite om tersklene er for strenge — og den har siden skrevet summer i
+stillhet. Felttesten 2026-12-29 målte hva det koster: av ni tidsgrense-capturer
+på banen ga fire **feil sum vist som gyldig**, verst 6 treff og 52 poeng på en
+skive apparatet selv viste som tom.
+
+`ResultActivity.renderConfirm` («Kontroll av treffene nødvendig») er svaret:
+måleverdien beholdes, men tallet ser ikke lenger ut som en vanlig sum. Skjermen
+vises for **tidsgrense-capturer og OCR-avvik**, uavhengig av hverandre — at OCR
+tilfeldigvis er enig endrer ikke hvordan bildet ble til.
+
+To valg der det før var fire: **[Forkast]** og **[Bruk treffene]**, med fotoet og
+treffene tegnet oppå. Fotoet er poenget — en ring på et hull som ikke finnes er
+åpenbar på bildet og usynlig i en poengliste. OCR-presedensen ved *uenighet*
+(«Lagre leste poeng», v0.27) er dermed borte: skjermens poeng vises fortsatt ved
+siden av appens, men det er brukeren som avgjør, ikke en heuristikk som selv er
+ukalibrert. Ved *enighet* (≤ 0,2) oppdaterer OCR fortsatt sømløst som før.
+
+### OCR leser der poenglista står (v0.38, ÅP-U1)
+
+Heuristikken plukket alle desimaltall i [0, 10.9] fra hele bildet. ÅP-U1 har
+siden 2026-08 sagt hva svaret er når varselet blir falskt: modellér hvor på
+skjermen lista står — ikke hev terskelen. Terskelen 0,2 er derfor **uendret**.
+
+Modellen er **relativ, ikke koordinater**: apparatet tegner poenglista som en
+tabell med et løpenummer til venstre for hvert poeng, og numrene går 1, 2, 3 …
+uten hull. Det er den strukturen `OcrVerifier` leter etter. Faste koordinater
+ville brutt sammen på første zoomvisning eller skråstilte foto; strukturen
+overlever begge, og finnes den ikke, svarer avlesningen `Inconclusive` i stedet
+for å gjette.
+
+Snittraden rett under lista (`8.8 ↑` på Kongsberg MPX) faller fordi den ikke har
+et løpenummer — den var den konkrete falske kilden i feltmaterialet. `S-S = 69.8`,
+`Xm -14.4` og `Ym 70.7` faller på at de ligger utenfor [0, 10.9].
+
+**To kontroller ved siden av lista:** `SUM`-feltet og antall skudd leses hver for
+seg. Summen av heltallsdelene må stemme med `SUM`; gjør den ikke det, har vi lest
+feil tabell eller feil rader, og da er riktig svar å ikke ha noen mening. Antallet
+kommer nå fra løpenumrene og ikke fra «hvor mange tall ble funnet», som er det
+som gjorde et streiftall til et «skjulte treff»-varsel.

@@ -34,12 +34,111 @@ nåtilstanden.
 
 ---
 
-## v0.38 — probeloggen kan replaye alle tretten parametrene (issue #17 + #16)
+## v0.38 — tidsgrensen lyver ikke lenger, og scan-skjermen er rolig
 
-Etterarbeid på banerunden 2026-12-29, bestilt som kommentar på issue #17 (og som
-forslag P1 i feltrapporten).
+Etterarbeid på banerunden 2026-12-29: eiers bestilling 2026-12-31 (fem punkter),
+forslag P1 og T1a i feltrapporten, og issue #17/#16.
 
-### Fire kolonner: `roi_x,roi_y,roi_w,roi_h`
+### Ro på scan-skjermen
+
+Teksten ble fram til v0.37 regnet ut på nytt for **hver frame**, i en kjede med
+fire utfall. De 32 feltloggene viser hva det ble til: **233 tekstbytter** over
+5132 frames. Mekanismen er ÅP-K7 — gjenskinnsmålet svinger over og under
+terskelen flere ganger per scan — og resultatet var to råd som vekslet raskere
+enn noen rekker å lese dem.
+
+Tre regler nå (`CaptureHint.kt`): ingen tekst de første 2 sekundene, bare to
+mulige tekster, og minst 1 sekund før en tekst byttes ut. Samme logger gjennom
+den nye regelen gir **12 bytter**, og i 23 av 32 scan står én tekst hele veien.
+
+«La skjermen fylle rammen, og hold stille.» er den faste. Gjenskinnsteksten er
+det eneste alternativet, og den krever at gjenskinn har stoppet bildet i **mer
+enn halvparten** av framene siste sekund — ikke at det skjedde i ett øyeblikk.
+Den ville vist seg i 9 av de 32 scanene, fra 0,4 til 6,0 sekunder av gangen.
+
+Det som forsvant: «hold kamera nærmere / bedre lys», og «rygg litt — hele skiva
+må inn i bildet», som ble bygget tidligere i samme versjon og nå er erstattet av
+den faste teksten. Den dekker begge tilfellene; begge de gamle sa noe sant om én
+frame, og ingen av dem var rolige nok til å stå på en skjerm brukeren sikter
+over.
+
+### «Kontroll av treffene nødvendig» (T1a)
+
+Tidsgrensen fra v0.29 ble bygget som en måleordning og har siden skrevet summer i
+stillhet. Av de ni tidsgrense-capturene på banen ga **fire feil sum vist som
+gyldig** — verst 6 treff og 52 poeng på en skive apparatet selv viste som tom.
+
+Nå går både tidsgrense-capturer og OCR-avvik til en egen skjerm: **fotoet med
+treffene tegnet oppå**, appens poeng og skjermens ved siden av hverandre, et valg
+om å sende bildet til feilanalyse, og to knapper — **[Forkast]** og **[Bruk
+treffene]**. Måleverdien beholdes; det som forsvinner er at tallet ser ut som en
+vanlig sum.
+
+Fotoet er poenget. En ring tegnet på et hull som ikke finnes er åpenbar på
+bildet, og usynlig i en poengliste.
+
+Godtar brukeren treffene, merkes donasjonen med en **egen tagg**
+(`user_confirmed`) — den eneste som sier at et menneske har sett bildet og
+bekreftet tallene. Serverens enum kjenner den ikke ennå (issue #19), så slike
+køelementer **holdes tilbake** i stedet for å sendes og bli kastet med 422.
+
+OCR-presedensen ved uenighet («Lagre leste poeng») er dermed borte. Skjermens
+poeng vises fortsatt, men valget er brukerens — ikke en ukalibrert heuristikks.
+Ved enighet (≤ 0,2) oppdaterer OCR sømløst som før.
+
+### Feilet analyse: to valg
+
+**[Forkast]** / **[Send til feilanalyse]**, og skjermen lukkes til hovedsiden når
+bildet er sendt. Den ble før stående igjen med knappene sine, som ser ut som om
+ingenting skjedde.
+
+### Tre funn fra banen
+
+- **«Lagt i kø. Sendes når du er på nett.» ble vist på wifi**, rett etter at
+  bildet var sendt. Meldingen var skrevet *før* sendingen var forsøkt, så den
+  kunne bare gjette — og den gjettet feil i det vanlige tilfellet. Nå følger
+  `Sync.queueAndSend` det ene elementet og melder hva som faktisk skjedde med
+  det: sendt, lagt i kø, eller ikke sendt.
+- **Menyen ble stående** etter at bildet var sendt. Sending går nå til
+  hovedskjermen.
+- **OCR leste tall fra andre felt enn poenglista** (ÅP-U1). Lesingen er avgrenset
+  til lista der den står — se under.
+
+### OCR leser der poenglista står (ÅP-U1)
+
+Heuristikken plukket alle desimaltall i [0, 10.9] fra hele bildet. Den konkrete
+falske kilden i feltmaterialet er snittraden rett under lista (`8.8 ↑` på
+Kongsberg MPX): den ligger i intervallet, ble lest som et skudd, og gjorde en
+korrekt ni-skuddsserie til et «skjulte treff»-varsel.
+
+Modellen er **relativ, ikke koordinater**: apparatet tegner lista som en tabell
+med løpenummer til venstre for hvert poeng, og numrene går 1, 2, 3 … uten hull.
+Snittraden har ikke noe løpenummer. Faste koordinater ville brutt sammen på
+første zoomvisning; strukturen overlever dem, og finnes den ikke, svarer
+avlesningen «ingen mening» i stedet for å gjette.
+
+`SUM`-feltet og antall skudd leses hver for seg som **kontroll**: summen av
+heltallsdelene må stemme med `SUM`. Gjør den ikke det, er avlesningen forkastet.
+**Terskelen 0,2 er uendret** — ÅP-U1 sier rett ut at svaret på et falskt varsel
+er å modellere plasseringen, ikke å heve terskelen.
+
+### Port-sammendraget følger donasjonen
+
+`gate_summary` (B-57, issue #20) sendes nå med alle innsendinger til feilanalyse:
+hvor mange frames hver av de ti del-portene stoppet, med `frames` og
+`duration_ms` som nevnere. Tellingen går fra scan-skjermen åpnes til bildet tas.
+
+**Bare de ti navnene serveren kjenner.** En ukjent nøkkel gir 422 på hele
+donasjonen — bildet inkludert — og 422 er ikke `retryable`. De sammensatte
+dommene (`quality_ok`, `should_capture`, `roi_found`) er derfor utelatt, og de
+ville uansett vært dobbelttelling av de ti.
+
+Telles **alltid**, ikke bare i testmodus — den som donerer et mislykket scan er
+sjelden den samme som har skrudd på utviklerverktøy. De ti portene regnes ett
+sted (`Gates.kt`), så merkene på skjermen og tallene i feilanalysen ikke kan
+fortelle ulike historier om samme frame.
+
+### Fire kolonner i probeloggen: `roi_x,roi_y,roi_w,roi_h` (issue #17)
 
 `stability_frames` og `stability_max_move_frac` regnes av kjernen fra
 ROI-boksens bevegelse mellom rammer. Uten boksen i raden var de **de to eneste
@@ -70,23 +169,18 @@ Ingen kjerneendring og ingen FFI-endring: `quad` har alltid vært i structen, og
 den er aksejustert, så `quad[4]−quad[0]` og `quad[5]−quad[1]` er bredden og
 høyden.
 
-### «Rygg litt — hele skiva må inn i bildet» (#16)
-
-Eieren ba om dette hintet to ganger (2026-11-12 og 2026-11-13) og det ble ikke
-med i v0.37. `edge_cut` inngår i `quality_ok`, så en avkuttet skive ble meldt som
-«hold kamera nærmere / bedre lys» — **stikk motsatt av det som må til**, og en
-bruker som følger rådet går nærmere helt til capturen aldri kommer.
-
-Grenen står derfor før `status_quality`, og den krever at porten er på: er
-`block_edge_cut` slått av i tersklene, blokkerer ikke kuttet noe, og hintet ville
-sendt brukeren bort fra skiva uten grunn.
-
 ### Ikke kjørt på enhet
 
-Verifisert så langt et bygg rekker: `assembleDebug` grønt 2026-12-31. En logg med
-de nye kolonnene er ikke skrevet på telefon, og hintet er ikke sett utløse i
-felt. Begge er av den sorten som kan feile stille — en kolonne kan være tom og en
-gren kan aldri treffes.
+Verifisert så langt et bygg rekker: `assembleDebug` og `assembleRelease` grønne
+2026-12-31, og tekstregelen er kjørt mot alle 32 feltloggene. Det som ikke kan
+sjekkes uten telefon, og som alt sammen kan feile stille:
+
+- at OCR-avgrensningen finner poenglista på et ekte foto. Den kan nå svare «ingen
+  mening» der den før svarte feil — det er en forbedring, men blir den stum i
+  alle tilfeller, er finpussingen i praksis skrudd av uten at noe sier fra.
+- at treffene havner på riktig sted oppå fotoet (skalering og rotasjon).
+- at en v2-probelogg får tall i de fire siste kolonnene.
+- at `gate_summary` blir tatt imot med 201 og ikke 422 på en ekte innsending.
 
 ---
 
