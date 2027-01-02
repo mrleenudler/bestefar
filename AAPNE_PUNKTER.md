@@ -443,6 +443,56 @@ ikke — men muligheten til å etterprøve en vellykket analyse mot bildet
 forsvinner. Hva koordinatene skal inneholde for at det fortsatt skal være
 kalibreringsmateriale, er en del av oppgaven.
 
+### Midlertidig unntak i testfasen — testbryteren sender bilder med vilje
+
+**Opprettet 2027-01-02 på eiers bestilling. Issue #29 (backend), UI-halvdelen er
+et eget issue.**
+
+Retningen over sier at vellykkede scans skal sende **koordinater og ikke bilde**.
+Testbryteren «Send alle bilder (test)» i Utvikler-menyen gjør det **motsatte, med
+vilje**: den er av som standard, og slått på sender den hvert bilde med
+analyseresultat, OCR-verdier, `gate_summary` og brukerens valg. Taggen er
+`test_sample`.
+
+Unntaket finnes fordi materialet ÅP-K8 mangler ikke kan skaffes på annen måte i
+dag: koordinatveien i del 2 er ikke bygget, og uten bildene finnes det ingenting
+å etterprøve en analyse mot. Å vente på del 2 ville betydd å samle inn
+ingenting i hele testfasen.
+
+**SLUTTBETINGELSEN, og den er en betingelse og ikke en intensjon:**
+
+> **Bryteren og `test_sample` fjernes før butikklansering.** Lanseringen er ikke
+> klarert så lenge bryteren finnes i en utgitt APK.
+
+Formuleringen er bevisst bundet til en hendelse som uansett må skje, ikke til en
+dato eller en hensikt. Et unntak med «ryddes opp senere» blir permanent, og dette
+unntaket gjelder nøyaktig den koblingen resten av ÅP-B13 ble laget for å fjerne.
+
+**Hva som må gjøres når betingelsen inntreffer:** bryteren ut av klienten,
+`test_sample` ut av `FailedTag` og `contracts/openapi.json` — og en avgjørelse om
+hva som skjer med radene og objektene som alt er samlet inn. Den avgjørelsen er
+eiers og er **ikke** tatt; den hører ikke hjemme i koden.
+
+**Tre ting som gjør omfanget større enn det ser ut (verifisert 2027-01-02):**
+
+- **Ruten har ingen kvote og ingen ratebegrensning.** `ratelimit.py` brukes bare
+  av `/v1/feedback` og `/v1/friends`, og `app/main.py` har ingen middleware.
+  «Send hvert bilde» er dermed ubegrenset, med inntil 8 MB per bilde
+  (`MAX_UPLOAD_BYTES`).
+- **En kvote per bruker kan ikke legges på uten å oppheve B-52.** Raden har
+  ingen `user_id` — den ble fjernet i `b8d24a0f5c17` nettopp for at donasjonen
+  ikke skal kunne knyttes til en konto. En begrensning måtte derfor vært per IP
+  (i minnet, per maskin — ÅP-B9 sier den alt er unøyaktig med to maskiner) eller
+  global. Det er ikke en anbefaling, det er en opplysning om hvilke valg som
+  finnes.
+- **Ingenting håndhever lagringsfristene** (ÅP-B14). I testfasen blir
+  `test_sample` etter alt å dømme den hyppigste verdien i tabellen — hvert bilde,
+  ikke bare de som gikk galt — og den vokser inn i et punkt som allerede er
+  åpent.
+
+TODO(eier): om noen av de tre skal gjøres noe med før bryteren tas i bruk, eller
+om testfasen er kort nok til at de kan stå. Meldt, ikke besluttet.
+
 ---
 
 ## C. Åpne designspørsmål fra eier
@@ -1151,6 +1201,17 @@ det eneste som står mellom taklampa og en oppdiktet poengsum.
 flyttet hit fordi det ikke er en terskelsak — det er en forutsetning for alle
 terskelsaker, og ville blitt lest som en fotnote der.*
 
+**Eiers beslutning 2027-01-02 — dette er en metodefeil, ikke en terskel.**
+
+> «En liten endring i bildet skal gi en liten endring i svaret. Avhengighet av
+> enkeltpiksler er en feil i metoden, ikke noe som skal kalibreres bort.»
+
+Det avgjør spørsmålet punktet har stått åpent med siden det ble skrevet: om
+ustabiliteten er en terskel som står feil, eller om den er noe annet. Den er
+noe annet. Veien ut er derfor **ikke** å finne en bedre terskelverdi — det er å
+fjerne avhengigheten. Dette er rammen alt senere arbeid på punktet skal leses
+i; uten den vil neste leser forsøke å kalibrere.
+
 **Funnet.** 23 av de 34 feltbildene fra 2026-12-29 gir **mer enn ett svar** når
 bildet forstyrres med ±1 LSB tilfeldig støy. ±1 LSB er mindre enn forskjellen
 mellom to JPEG-dekodere.
@@ -1224,11 +1285,54 @@ ustabile, og de to er nøyaktig de to der app og CLI er uenige.
   vite at et bilde er marginalt, er det et bedre signal enn konfidens. Det
   krever at målet over finnes først.
 
+**Eiers svar på de to første kulepunktene, 2027-01-02 — og en sperre.**
+*Hvor i kjeden* er bestilt som måleoppgave (**issue #32**), med klarering for
+stderr-instrumentering i hele kjeden fra skjermutklippet og ned — ytre sirkel
+og stemmetrekningen inkludert, fordi de fire stadiene som først ble mistenkt
+alle ligger nedstrøms for dem. *Måles eller dempes* er besvart med måles først:
+
+> **Mål og rapporter. Analysen skal ikke endres før eier har sett rapporten.**
+
+Det er en sperre, ikke en rekkefølgeanbefaling. Det tredje kulepunktet — om et
+ustabilt svar bør nå brukeren — står fortsatt åpent, og avhenger fortsatt av at
+målet finnes først.
+
+**Kandidater eier har nevnt for når mekanismen er bekreftet. Eiers forslag,
+ikke besluttet arbeid, og ingen av dem påbegynnes før rapporten er lest:**
+
+1. Fjern trekning som avhenger av indekser i en punktliste med varierende
+   lengde.
+2. Trekk flere punkter.
+3. Robust sirkeltilpasning over alle kantpunkter, med avvisning av punkter som
+   ligger feil.
+
+Nr. 1 peker rett på `intersection_vote` (`core/src/outer_circle.cpp:99-110`),
+som trekker 1 000 000 par som *indekser* i et punktsett hvis lengde varierer
+med støyen — mistenkt, men ikke målt. Nr. 3 er i slekt med det bevisste
+avviket som alt står i `core/ARCHITECTURE.md`: alle kantpunkter i stedet for
+Pythons subsampling. Det avviket fjernet lotteriet for senterestimatet **ved
+fast input**; at det også fjernet følsomheten for **perturbert** input er ikke
+vist, og nr. 3 er nøyaktig den forskjellen.
+
+**Forslag S2 er besvart (issue #33).** Marginale bilder skal inn som et *eget*
+sett på 5–10 originalfoto fra 2026-12-29, målt som **andel riktige over mange
+kjøringer med støy** og ikke som bestått/strøket. C1–C10 beholdes som
+regresjonsvern for grunnfunksjonen. Begrunnelsen er at et orakel med 10/10 som
+krav ikke *kan* beskrive et marginalt bilde: 7 av 10 riktige er verken bestått
+eller strøket, og et binært krav tvinger det til å bli det ene.
+
 **Det materialet trenger for å kunne lukkes:** flere bilder i den *stabile*
 klassen. 9 stabile feltbilder gir en oppløsning på ~1/36 per konfigurasjon, og
 forskjellene robusthetsarbeidet leter etter er mindre enn det. Dette punktet
 er derfor flaskehalsen for ÅP-K1, ÅP-K6 og alt videre robusthetsarbeid på
 feltmateriale — ikke bare et eget problem.
+
+**Materialbestillingen står fortsatt ubesvart hos eier (per 2027-01-02):** to
+økter à ~50 bilder — den ene med «nær, rett på, ingen refleks» for å bygge den
+stabile klassen, den andre fri for å holde den marginale representert — begge
+med minst tre foto per uendret serie og avlest panelfasit per bilde. Issue #33
+erstatter den ikke: det gir et *mål* på den marginale klassen, mens
+bestillingen gir *oppløsning* i den stabile.
 
 ### ÅP-U14 — Over-deteksjon dedupliseres ikke i kjernen · label `kjerne` + `ui`
 > «Doble merker ved multieksponering, mistenkt kamerabevegelse.»

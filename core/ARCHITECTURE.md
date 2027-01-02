@@ -267,6 +267,26 @@ Regelen gjelder framover også: kommer det donerte eller innsendte bilder som
 viser en skjerm som viser et bilde, hører de ikke i `Testsett/` og ikke i en
 fasitfil.
 
+**Strukturen på testmaterialet, eiers beslutning 2027-01-02:**
+
+1. **Feltfoto med verifisert fasit blir over tid det viktigste settet.**
+2. **C1–C10 beholdes som regresjonsvern for grunnfunksjonen** — binært
+   10/10-krav, og fortsatt CI-porten.
+3. **Eget sett med 5–10 marginale originalfoto fra 2026-12-29**, målt som
+   **andel riktige over mange kjøringer med støy**, ikke som bestått/strøket.
+4. **Bilder tatt av en PC-skjerm tas ikke med** — regelen over.
+
+Punkt 3 er en metodeendring og ikke bare et nytt sett. Et orakel med 10/10 som
+krav kan ikke beskrive et marginalt bilde: et bilde som gir riktig svar i 7 av
+10 kjøringer er verken bestått eller strøket, og et binært krav tvinger det til
+å bli det ene. Settet kan derfor **ikke** kjøres gjennom `verify_cset_cpp.py`,
+som sammenligner antall og sum og feller én dom per bilde — det trenger eget
+script og egen rapportform. Kjernens forslag står i **issue #33**:
+`frac_correct` og `n_distinct` som to tall (stabilt-feil og
+ustabilt-men-stort-sett-riktig er ulike saker og må ikke slås sammen), gate på
+regresjon mot en lagret baseline framfor på absolutt nivå, fast seed per
+(bilde, kjøring), og ikke i CI.
+
 ## Robusthetsrunden 2026-11-11 (kjerne 1.1.0)
 
 Ingen nye bilder fantes; alt under er målt mot `Testsett/` og syntetiske
