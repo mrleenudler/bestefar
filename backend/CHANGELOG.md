@@ -20,6 +20,47 @@ Nyeste først. Datoene er de som sto i spec-notatene.
 
 ---
 
+## 2027-01-02
+
+**`test_sample` lagt til i `FailedTag`** (issue #29). Eier vil samle inn
+testmateriale i testfasen: testbryteren «Send alle bilder (test)» i
+Utvikler-menyen er av som standard, og slått på sender den hvert bilde med
+analyseresultat, OCR-verdier, `gate_summary` og brukerens valg. Serveren går
+først, som for #11, #19 og #20 — en ukjent verdi gir 422, og 422 er ikke
+`retryable`, så motsatt rekkefølge kaster nettopp de bildene funksjonen finnes
+for.
+
+**Verdien klassifiserer ingenting, og det er et bevisst unntak fra hva enumet
+betyr.** De fire andre svarer på hva analysen viste eller hvem som godtok
+tallene; denne bare på at bildet er innsamlet og ikke rapportert. Et testbilde er
+ikke en feilanalyse — det kommer bare inn på samme rute.
+
+**Midlertidig, med sluttbetingelse.** Bryteren er et unntak fra ÅP-B13/#10, som
+sier at vellykkede scans skal sende koordinater og ikke bilde. **Bryteren og
+`test_sample` fjernes før butikklansering**, og betingelsen står skrevet i
+`AAPNE_PUNKTER.md` under ÅP-B13 — bundet til lanseringen og ikke til en dato,
+fordi et unntak med «ryddes opp senere» blir permanent. Hva som skjer med radene
+og objektene som alt er samlet inn, er en eierbeslutning som ikke er tatt.
+
+**Ingen migrasjon**, av samme grunn som #19, og verifisert på nytt og ikke
+antatt: `alembic upgrade head` på en fersk base gir `tag VARCHAR(16) NOT NULL`
+uten CHECK i `sqlite_master`. `"test_sample"` er 11 tegn. Ruten har ingen
+tag-spesifikk logikk — verdien brukes bare til kolonnen og til objektnøkkelen
+(`feilanalyse/{tag}/…`), og understreken står uendret gjennom
+`quote(safe='/')`.
+
+**`backend_spec.md` §6 rettet samtidig.** Den listet fortsatt
+`{ocr_match, ocr_mismatch, rejected}` og hadde altså ligget utdatert siden
+`user_confirmed` kom 2027-01-01. Begge verdiene er nå ført inn. Det var drift fra
+forrige runde, oppdaget i denne.
+
+**Tre forhold meldt til eier, ikke løst:** ruten har ingen kvote eller
+ratebegrensning (`ratelimit.py` brukes bare av `/v1/feedback` og `/v1/friends`,
+`main.py` har ingen middleware), en kvote per bruker kan ikke legges på uten å
+oppheve B-52 siden raden ikke har `user_id`, og ingenting håndhever
+lagringsfristene (ÅP-B14). I testfasen blir `test_sample` etter alt å dømme den
+hyppigste verdien i tabellen.
+
 ## 2027-01-01
 
 **`user_confirmed` lagt til i `FailedTag`** (issue #19, B-59). Eier bestilte T1a

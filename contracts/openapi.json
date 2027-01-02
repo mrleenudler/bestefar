@@ -305,12 +305,13 @@
         "type": "object"
       },
       "FailedTag": {
-        "description": "HVA donasjonen VISER (§6). Staar ved siden av `capture_trigger`, ikke inni\nden - se docstringen der for hvorfor de to er ortogonale.\n\nNYE VERDIER SETTES INN HER FOERST, og rulles ut FOER klienten begynner aa\nsende dem: en ukjent verdi gir 422 fra valideringen, og 422 er ikke\n`retryable` (`android/KONTRAKT.md` §1). Feil rekkefoelge betyr at nettopp\nde donasjonene den nye verdien handler om, blir kastet.",
+        "description": "HVA donasjonen VISER (§6). Staar ved siden av `capture_trigger`, ikke inni\nden - se docstringen der for hvorfor de to er ortogonale.\n\nNYE VERDIER SETTES INN HER FOERST, og rulles ut FOER klienten begynner aa\nsende dem: en ukjent verdi gir 422 fra valideringen, og 422 er ikke\n`retryable` (`android/KONTRAKT.md` §1). Feil rekkefoelge betyr at nettopp\nde donasjonene den nye verdien handler om, blir kastet.\n\n`test_sample` er et MIDLERTIDIG unntak fra betydningen over: den\nklassifiserer ingenting, men merker bilder samlet inn av testbryteren i\ntestfasen. Den fjernes foer butikklansering (issue #29).",
         "enum": [
           "ocr_match",
           "ocr_mismatch",
           "rejected",
-          "user_confirmed"
+          "user_confirmed",
+          "test_sample"
         ],
         "title": "FailedTag",
         "type": "string"

@@ -289,7 +289,15 @@ konkret legger i `key_material`, og hvordan den håndterer 503, eies av
 - Klienten køer i `filesDir/dev_uploads/{seriesId}_{tag}.jpg|json` når brukeren har
   godtatt bildedeling (oppstartsvindu 2) eller per-innsending.
 - **Endepunkt:** `POST /v1/failed-analyses` (multipart: bilde + JSON med detekterte
-  poeng, OCR-poeng, `tag` ∈ {ocr_match, ocr_mismatch, rejected}).
+  poeng, OCR-poeng, `tag` ∈ {ocr_match, ocr_mismatch, rejected, user_confirmed,
+  test_sample}).
+- **`user_confirmed`** betyr at brukeren så bildet på bekreftelsesskjermen og
+  godtok treffene — den eneste verdien som sier at et menneske har vurdert
+  tallene (T1a i v0.38, issue #19).
+- **`test_sample` er midlertidig** og klassifiserer ingenting: den merker bilder
+  samlet inn av testbryteren i Utvikler-menyen, som er av som standard.
+  **Bryteren og verdien fjernes før butikklansering** — sluttbetingelsen står i
+  `AAPNE_PUNKTER.md` under ÅP-B13 (issue #29).
 - **`capture_trigger` ∈ {auto, timeout}, valgfri.** Hvordan bildet ble tatt, som
   eget felt ved siden av `tag` — de er ortogonale, og en timeout-capture kan
   ende som hvilken som helst tag. Utelatt felt lagres som NULL, som betyr «ikke

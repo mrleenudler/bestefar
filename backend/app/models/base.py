@@ -174,6 +174,10 @@ class FailedTag(StrEnum):
     sende dem: en ukjent verdi gir 422 fra valideringen, og 422 er ikke
     `retryable` (`android/KONTRAKT.md` §1). Feil rekkefoelge betyr at nettopp
     de donasjonene den nye verdien handler om, blir kastet.
+
+    `test_sample` er et MIDLERTIDIG unntak fra betydningen over: den
+    klassifiserer ingenting, men merker bilder samlet inn av testbryteren i
+    testfasen. Den fjernes foer butikklansering (issue #29).
     """
     # Denne docstringen staar i `contracts/openapi.json` og leses av klienten,
     # saa implementasjonsnotatet hoerer hjemme her og ikke der:
@@ -193,6 +197,19 @@ class FailedTag(StrEnum):
     # (T1a i v0.38, issue #19). Den ENESTE taggen som sier at et menneske har
     # vurdert tallene; de tre andre beskriver hva maskinen mente.
     user_confirmed = "user_confirmed"
+    # MIDLERTIDIG, og et bevisst unntak fra enumets egen betydning (issue #29).
+    # Dette er ikke en feilanalyse. Testbryteren «Send alle bilder (test)» i
+    # Utvikler-menyen er av som standard og sender HVERT bilde i testfasen, for
+    # aa skaffe materialet AAP-K8 mangler. De fire andre verdiene svarer paa hva
+    # som gikk galt, eller paa hvem som godtok tallene; denne svarer bare «dette
+    # er innsamlet, ikke rapportert».
+    #
+    # BRYTEREN FJERNES FOER BUTIKKLANSERING. Sluttbetingelsen staar i
+    # AAPNE_PUNKTER.md, som et unntak fra AAP-B13/#10 med navngitt slutt - #10
+    # sier at vellykkede scans skal sende koordinater og ikke bilde, og denne
+    # gjoer det motsatte med vilje. Ryker betingelsen, er det denne verdien som
+    # gjoer at tabellen fylles opp med bilder appen ellers ikke skulle sendt.
+    test_sample = "test_sample"
 
 
 class CaptureTrigger(StrEnum):

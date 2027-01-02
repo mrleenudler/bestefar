@@ -182,7 +182,7 @@ dem som grunnlag for å endre rutene.
 | `status_code` | int | påkrevd |
 | `confidence` | float | påkrevd; `-1.0` = ukjent |
 | `core_version` | str | påkrevd |
-| `tag` | enum | `ocr_match` \| `ocr_mismatch` \| `rejected` \| `user_confirmed`, standard `rejected` |
+| `tag` | enum | `ocr_match` \| `ocr_mismatch` \| `rejected` \| `user_confirmed` \| `test_sample`, standard `rejected` |
 | `capture_trigger` | enum? | `auto` \| `timeout`, **valgfri — utelatt betyr «ikke oppgitt»** |
 | `detected_scores` | JSON-liste som streng | standard `""` |
 | `ocr_scores` | JSON-liste som streng | standard `""` |
@@ -220,6 +220,14 @@ sidecarens `v` sendes ikke. Kartleggingen skjer i klienten (`Sync.kt`).
     for serien ble lagret.
     **Den står ved siden av `capture_trigger`, ikke i stedet for den:** en
     bekreftet timeout-capture sender begge.
+  - **`test_sample` er MIDLERTIDIG, og klassifiserer ingenting** (issue #29).
+    Den merker bilder samlet inn av testbryteren «Send alle bilder (test)» i
+    Utvikler-menyen, som er av som standard. Verdien er altså et unntak fra det
+    enumet ellers betyr: de fire andre svarer på hva analysen viste eller hvem
+    som godtok tallene, denne bare på at bildet er *innsamlet, ikke rapportert*.
+    **Bryteren og verdien fjernes før butikklansering** — sluttbetingelsen står i
+    `AAPNE_PUNKTER.md` under ÅP-B13, som et unntak med navngitt slutt. Bygg ikke
+    noe varig på at `test_sample` finnes.
   - **Verdilisten håndheves bare av oss, ikke av basen.** Kolonnen er
     `VARCHAR(16)` uten CHECK — se B-33 — så valideringen i `Form(...)` er den
     eneste som finnes. Praktisk følge: en ny verdi krever ingen migrasjon, men
